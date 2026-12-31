@@ -4,17 +4,11 @@ import ly.ssc_furniture.SSCFurniture;
 import net.fabricmc.fabric.api.item.v1.FabricItemSettings;
 import net.minecraft.item.ArmorItem;
 import net.minecraft.item.Item;
-import net.minecraft.item.ToolMaterials;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.util.Identifier;
 
 public class ModItems {
-
-    public static final Item AMETHYST_SWORD = registerItem("amethyst_sword",
-            new AmethystSwordItem(ToolMaterials.DIAMOND, 3, -2.4F, new FabricItemSettings()));
-    public static final Item
-            AMETHYST_AXE =registerItem("amethyst_axe",new AmethyAxeItem(ToolMaterials.DIAMOND,6.0f,-3.0f,new FabricItemSettings()));
 
     public static final Item TAB_ICON = registerItem("tab_icon",
             new Item(new FabricItemSettings()));

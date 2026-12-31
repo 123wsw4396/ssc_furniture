@@ -25,8 +25,6 @@ public class ModItemGroup {
                         entries.add(ModBlocks.FOUR_LEGGED_CUSHION);
                         entries.add(ModBlocks.DIGESTION_WEB_BOX);
                         entries.add(ModBlocks.BAT_CLIMBING_SCAFFOLD);
-                        entries.add(ModItems.AMETHYST_SWORD);
-                        entries.add(ModItems.AMETHYST_AXE);
                         entries.add(ModItems.IRON_GRAPPLING_HOOK);
                         entries.add(ModItems.DIAMOND_GRAPPLING_HOOK);
                         entries.add(ModItems.SHAPING_GRAPPLING_HOOK_IRON);
