@@ -5,10 +5,9 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import ly.ssc_furniture.SSCFurniture;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.resources.Resource;
-import net.minecraft.server.packs.resources.ResourceManager;
-
+import net.minecraft.resource.Resource;
+import net.minecraft.resource.ResourceManager;
+import net.minecraft.util.Identifier;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
@@ -27,26 +26,26 @@ import java.util.Map;
 public final class FormOffsetDataLoader implements SimpleSynchronousResourceReloadListener {
 
     private static final String FOLDER = "ssc_furniture/compat/form_offsets";
-    private static final ResourceLocation ID = new ResourceLocation("ssc_furniture", "form_offsets");
+    private static final Identifier ID = new Identifier("ssc_furniture", "form_offsets");
 
     @Override
-    public ResourceLocation getFabricId() { return ID; }
+    public Identifier getFabricId() { return ID; }
 
     @Override
-    public void onResourceManagerReload(ResourceManager mgr) {
+    public void reload(ResourceManager mgr) {
         FormOffsetRegistry.clearData();
         int count = 0;
-        for (Map.Entry<ResourceLocation, Resource> entry :
-                mgr.listResources(FOLDER, id -> id.getPath().endsWith(".json")).entrySet()) {
-            ResourceLocation file = entry.getKey();
-            try (var reader = new InputStreamReader(entry.getValue().open(), StandardCharsets.UTF_8)) {
+        for (Map.Entry<Identifier, Resource> entry :
+                mgr.findResources(FOLDER, id -> id.getPath().endsWith(".json")).entrySet()) {
+            Identifier file = entry.getKey();
+            try (var reader = new InputStreamReader(entry.getValue().getInputStream(), StandardCharsets.UTF_8)) {
                 JsonElement root = JsonParser.parseReader(reader);
                 if (!root.isJsonObject()) {
                     SSCFurniture.LOGGER.warn("[FormOffset] file not a JSON object: {}", file);
                     continue;
                 }
                 for (Map.Entry<String, JsonElement> eqEntry : root.getAsJsonObject().entrySet()) {
-                    ResourceLocation eqId = ResourceLocation.tryParse(eqEntry.getKey());
+                    Identifier eqId = Identifier.tryParse(eqEntry.getKey());
                     if (eqId == null) {
                         SSCFurniture.LOGGER.warn("[FormOffset] invalid equipmentId '{}' in {}", eqEntry.getKey(), file);
                         continue;
@@ -70,7 +69,7 @@ public final class FormOffsetDataLoader implements SimpleSynchronousResourceRelo
         SSCFurniture.LOGGER.info("[FormOffset] form_offsets entries loaded: {}", count);
     }
 
-    private static FormAdjustment parseAdjustment(JsonElement el, ResourceLocation file, String key) {
+    private static FormAdjustment parseAdjustment(JsonElement el, Identifier file, String key) {
         if (!el.isJsonObject()) {
             SSCFurniture.LOGGER.warn("[FormOffset] adjustment for '{}' in {} must be object", key, file);
             return null;

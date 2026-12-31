@@ -1,6 +1,6 @@
 package ly.ssc_furniture.compat;
 
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.entity.player.PlayerEntity;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -10,5 +10,5 @@ import org.jetbrains.annotations.Nullable;
  */
 @FunctionalInterface
 public interface FormMatcher {
-    @Nullable String match(Player player);
+    @Nullable String match(PlayerEntity player);
 }

@@ -1,9 +1,8 @@
 package ly.ssc_furniture.compat;
 
 import ly.ssc_furniture.compat.matchers.AnubisWolf3Matcher;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.player.Player;
-
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.util.Identifier;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -30,14 +29,14 @@ import java.util.Map;
  */
 public final class FormOffsetRegistry {
 
-    public static final ResourceLocation EQ_GUST_CLOTH =
-            new ResourceLocation("ssc_furniture", "gust_cloth");
+    public static final Identifier EQ_GUST_CLOTH =
+            new Identifier("ssc_furniture", "gust_cloth");
 
     private FormOffsetRegistry() {}
 
-    private static final Map<ResourceLocation, Map<String, FormAdjustment>> apiRegistry = new HashMap<>();
-    private static final Map<ResourceLocation, Map<String, FormAdjustment>> dataRegistry = new HashMap<>();
-    private static final Map<ResourceLocation, Map<String, FormAdjustment>> builtinRegistry = new HashMap<>();
+    private static final Map<Identifier, Map<String, FormAdjustment>> apiRegistry = new HashMap<>();
+    private static final Map<Identifier, Map<String, FormAdjustment>> dataRegistry = new HashMap<>();
+    private static final Map<Identifier, Map<String, FormAdjustment>> builtinRegistry = new HashMap<>();
 
     private static final List<FormMatcher> matchers = new ArrayList<>();
 
@@ -65,13 +64,13 @@ public final class FormOffsetRegistry {
     // ---------------- 注册 API ----------------
 
     /** 供其它 mod 使用: 覆盖 api 层 (最高优先级). */
-    public static void registerApi(ResourceLocation equipmentId, String key, FormAdjustment adj) {
+    public static void registerApi(Identifier equipmentId, String key, FormAdjustment adj) {
         if (equipmentId == null || key == null || adj == null) return;
         apiRegistry.computeIfAbsent(equipmentId, k -> new LinkedHashMap<>()).put(key, adj);
     }
 
     /** 内部使用: 写入 data 层. LegTypeDataLoader-style loader 调用. */
-    static void putData(ResourceLocation equipmentId, String key, FormAdjustment adj) {
+    static void putData(Identifier equipmentId, String key, FormAdjustment adj) {
         if (equipmentId == null || key == null || adj == null) return;
         dataRegistry.computeIfAbsent(equipmentId, k -> new LinkedHashMap<>()).put(key, adj);
     }
@@ -82,7 +81,7 @@ public final class FormOffsetRegistry {
     }
 
     /** 内部使用: 写入 builtin 层. init() 时调用. */
-    private static void registerBuiltin(ResourceLocation equipmentId, String key, FormAdjustment adj) {
+    private static void registerBuiltin(Identifier equipmentId, String key, FormAdjustment adj) {
         builtinRegistry.computeIfAbsent(equipmentId, k -> new LinkedHashMap<>()).put(key, adj);
     }
 
@@ -93,10 +92,10 @@ public final class FormOffsetRegistry {
     // ---------------- 查询 ----------------
 
     /** 主入口: 返回该玩家对该装备应有的微调. 未命中返回 IDENTITY. */
-    public static FormAdjustment resolveAdjustment(ResourceLocation equipmentId, Player player) {
+    public static FormAdjustment resolveAdjustment(Identifier equipmentId, PlayerEntity player) {
         if (equipmentId == null || player == null) return FormAdjustment.IDENTITY;
 
-        ResourceLocation formId = SscFormAccess.getCurrentFormId(player);
+        Identifier formId = SscFormAccess.getCurrentFormId(player);
         String formIdKey = formId != null ? formId.toString() : null;
         String matcherKey = matchOne(player);
 
@@ -110,8 +109,8 @@ public final class FormOffsetRegistry {
         return FormAdjustment.IDENTITY;
     }
 
-    private static FormAdjustment lookup(Map<ResourceLocation, Map<String, FormAdjustment>> src,
-                                         ResourceLocation equipmentId, String formIdKey, String matcherKey) {
+    private static FormAdjustment lookup(Map<Identifier, Map<String, FormAdjustment>> src,
+                                         Identifier equipmentId, String formIdKey, String matcherKey) {
         Map<String, FormAdjustment> table = src.get(equipmentId);
         if (table == null) return null;
         if (formIdKey != null) {
@@ -125,7 +124,7 @@ public final class FormOffsetRegistry {
         return null;
     }
 
-    private static String matchOne(Player player) {
+    private static String matchOne(PlayerEntity player) {
         for (FormMatcher m : matchers) {
             String k = m.match(player);
             if (k != null) return k;
@@ -135,8 +134,8 @@ public final class FormOffsetRegistry {
 
     // ---------------- Debug ----------------
 
-    public static Map<String, Map<ResourceLocation, Map<String, FormAdjustment>>> dumpAll() {
-        Map<String, Map<ResourceLocation, Map<String, FormAdjustment>>> out = new LinkedHashMap<>();
+    public static Map<String, Map<Identifier, Map<String, FormAdjustment>>> dumpAll() {
+        Map<String, Map<Identifier, Map<String, FormAdjustment>>> out = new LinkedHashMap<>();
         out.put("api",     Collections.unmodifiableMap(new HashMap<>(apiRegistry)));
         out.put("data",    Collections.unmodifiableMap(new HashMap<>(dataRegistry)));
         out.put("builtin", Collections.unmodifiableMap(new HashMap<>(builtinRegistry)));

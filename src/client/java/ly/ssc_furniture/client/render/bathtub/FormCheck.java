@@ -1,6 +1,6 @@
 package ly.ssc_furniture.client.render.bathtub;
 
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.entity.player.PlayerEntity;
 import net.onixary.shapeShifterCurseFabric.player_form.IForm;
 import net.onixary.shapeShifterCurseFabric.player_form.RegPlayerForms;
 import net.onixary.shapeShifterCurseFabric.player_form.skin.PlayerSkinComponent;
@@ -11,7 +11,7 @@ public final class FormCheck {
 
     private FormCheck() {}
 
-    private static IForm currentForm(Player player) {
+    private static IForm currentForm(PlayerEntity player) {
         if (player == null) return null;
         return FormUtils.getPlayerForm(player);
     }
@@ -20,27 +20,27 @@ public final class FormCheck {
         return form != null && form.getFormGroup() == RegPlayerForms.AXOLOTL_FORM;
     }
 
-    public static boolean isAxolotlSleepPoseEnabled(Player player) {
+    public static boolean isAxolotlSleepPoseEnabled(PlayerEntity player) {
         IForm form = currentForm(player);
         return isAxolotl(form) && form.getFormTier() >= 4;
     }
 
-    public static boolean isAxolotl2SleepPoseEnabled(Player player) {
+    public static boolean isAxolotl2SleepPoseEnabled(PlayerEntity player) {
         IForm form = currentForm(player);
         return isAxolotl(form) && form.getFormTier() == 3;
     }
 
-    public static boolean isAnyAxolotlSleepPoseEnabled(Player player) {
+    public static boolean isAnyAxolotlSleepPoseEnabled(PlayerEntity player) {
         return isAxolotlSleepPoseEnabled(player) || isAxolotl2SleepPoseEnabled(player);
     }
 
-    public static boolean shouldKeepOriginalSkin(Player player) {
+    public static boolean shouldKeepOriginalSkin(PlayerEntity player) {
         if (player == null) return false;
         PlayerSkinComponent c = RegPlayerSkinComponent.SKIN_SETTINGS.get(player);
         return c != null && c.shouldKeepOriginalSkin();
     }
 
-    public static boolean isFormColorEnabled(Player player) {
+    public static boolean isFormColorEnabled(PlayerEntity player) {
         if (player == null) return false;
         PlayerSkinComponent c = RegPlayerSkinComponent.SKIN_SETTINGS.get(player);
         return c != null && c.isEnableFormColor();

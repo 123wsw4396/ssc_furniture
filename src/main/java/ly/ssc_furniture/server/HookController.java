@@ -3,12 +3,13 @@ package ly.ssc_furniture.server;
 import ly.ssc_furniture.SSCFurniture;
 import ly.ssc_furniture.entity.GrapplingHookEntity;
 import ly.ssc_furniture.item.GrapplingHookItem;
-import net.minecraft.network.chat.Component;
+import ly.ssc_furniture.compat.SscFormRecognition;
+import ly.ssc_furniture.compat.SscManaAccess;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.phys.Vec3;
-
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.text.Text;
+import net.minecraft.util.math.Vec3d;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -44,20 +45,20 @@ public final class HookController {
      * 由 apoli power keybind mixin 调用. 检查 spider form + silk, 触发发射.
      * 节流: 每 10 ticks 最多一次 (power 是 continuous, 每 tick 都会调用).
      */
-    public static void fireFromTrinket(ServerPlayer player, boolean modeB) {
-        long now = player.serverLevel().getGameTime();
-        Long last = LAST_TRINKET_FIRE.get(player.getUUID());
+    public static void fireFromTrinket(ServerPlayerEntity player, boolean modeB) {
+        long now = player.getServerWorld().getTime();
+        Long last = LAST_TRINKET_FIRE.get(player.getUuid());
         if (last != null && now - last < TRINKET_COOLDOWN_TICKS) return;
 
-        SSCFurniture.SpiderFormInfo info = SSCFurniture.getSpiderFormInfo(player);
+        SscFormRecognition.SpiderFormInfo info = SscFormRecognition.getSpiderFormInfo(player);
         if (info == null) return;
 
         int tier = Math.min(info.tier, 3);
         double cost = GrapplingHookItem.getTrinketSilkCostForTier(tier);
-        double silk = SSCFurniture.getPlayerSilk(player);
+        double silk = SscManaAccess.getPlayerSilk(player);
         if (silk < cost) {
-            player.displayClientMessage(
-                    Component.translatable("item.ssc_furniture.grappling_hook.no_silk", (int) cost), true);
+            player.sendMessage(
+                    Text.translatable("item.ssc_furniture.grappling_hook.no_silk", (int) cost), true);
             return;
         }
 
@@ -66,8 +67,8 @@ public final class HookController {
         else if (HookRegistry.hasAnyStuckModeB(player)) actualModeB = true;
         else actualModeB = modeB;
 
-        GrapplingHookItem.fireHook(player, player.level(), info, actualModeB, cost);
-        LAST_TRINKET_FIRE.put(player.getUUID(), now);
+        GrapplingHookItem.fireHook(player, player.getWorld(), info, actualModeB, cost);
+        LAST_TRINKET_FIRE.put(player.getUuid(), now);
     }
 
     public static void clearTrinketCooldown(UUID uuid) {
@@ -75,26 +76,26 @@ public final class HookController {
     }
 
     public static void onServerTick(MinecraftServer server) {
-        for (ServerLevel level : server.getAllLevels()) {
-            for (ServerPlayer player : level.players()) {
+        for (ServerWorld level : server.getWorlds()) {
+            for (ServerPlayerEntity player : level.getPlayers()) {
                 tickPlayer(player);
             }
         }
     }
 
-    private static void tickPlayer(ServerPlayer player) {
+    private static void tickPlayer(ServerPlayerEntity player) {
         List<GrapplingHookEntity> hooks = HookRegistry.getStuckHooks(player);
         if (hooks.isEmpty()) return;
 
-        Vec3 ownerCenter = player.position().add(0, player.getBbHeight() * 0.5, 0);
+        Vec3d ownerCenter = player.getPos().add(0, player.getHeight() * 0.5, 0);
         List<HookData> data = new ArrayList<>(hooks.size());
         boolean anyAMode = false;
 
         for (GrapplingHookEntity hook : hooks) {
-            Vec3 pivot = hook.getPivot();
+            Vec3d pivot = hook.getPivot();
             if (pivot == null) continue;
 
-            Vec3 pivotToOwner = ownerCenter.subtract(pivot);
+            Vec3d pivotToOwner = ownerCenter.subtract(pivot);
             double L = pivotToOwner.length();
 
             if (hook.getInitialLength() < 0) {
@@ -109,7 +110,7 @@ public final class HookController {
             double target = computeTargetLength(hook, L);
             hook.setCurrentLength(target);
 
-            Vec3 n = L > EPS ? pivotToOwner.scale(1.0 / L) : new Vec3(0, 1, 0);
+            Vec3d n = L > EPS ? pivotToOwner.multiply(1.0 / L) : new Vec3d(0, 1, 0);
             data.add(new HookData(hook, pivot, n, L, target));
             if (!hook.isModeB()) anyAMode = true;
         }
@@ -126,32 +127,32 @@ public final class HookController {
                 // 收紧: 直线牵引, 无重力, 沿 -n 拉向 pivot
                 double gap = d.L - d.targetLength;
                 double speed = Math.min(gap, d.hook.getPullSpeed());
-                Vec3 v = d.n.scale(-speed);
-                player.setDeltaMovement(v);
+                Vec3d v = d.n.multiply(-speed);
+                player.setVelocity(v);
                 player.fallDistance = 0;
-                player.hurtMarked = true;
+                player.velocityModified = true;
                 return;
             }
 
             // 已到达: 重力悬挂, 用 XPBD 单钩位置投影
-            Vec3 vGrav = player.getDeltaMovement();
-            Vec3 xPred = ownerCenter.add(vGrav);
+            Vec3d vGrav = player.getVelocity();
+            Vec3d xPred = ownerCenter.add(vGrav);
             for (int iter = 0; iter < SOLVER_ITERATIONS; iter++) {
-                Vec3 delta = xPred.subtract(d.pivot);
+                Vec3d delta = xPred.subtract(d.pivot);
                 double pl = delta.length();
                 if (pl > d.targetLength + EPS && pl > EPS) {
-                    xPred = d.pivot.add(delta.scale(d.targetLength / pl));
+                    xPred = d.pivot.add(delta.multiply(d.targetLength / pl));
                 } else {
                     break;
                 }
             }
-            Vec3 vNew = xPred.subtract(ownerCenter);
-            vNew = vNew.scale(DAMPING);
+            Vec3d vNew = xPred.subtract(ownerCenter);
+            vNew = vNew.multiply(DAMPING);
             double vLen = vNew.length();
-            if (vLen > MAX_SPEED) vNew = vNew.scale(MAX_SPEED / vLen);
-            player.setDeltaMovement(vNew);
+            if (vLen > MAX_SPEED) vNew = vNew.multiply(MAX_SPEED / vLen);
+            player.setVelocity(vNew);
             player.fallDistance = 0;
-            player.hurtMarked = true;
+            player.velocityModified = true;
             return;
         }
 
@@ -159,17 +160,17 @@ public final class HookController {
         if (data.size() >= 2 && player.hurtTime == 0) {
             HookData d1 = data.get(0);
             HookData d2 = data.get(1);
-            Vec3 delta = d2.pivot.subtract(d1.pivot);
+            Vec3d delta = d2.pivot.subtract(d1.pivot);
             double D = delta.length();
             double sum = d1.targetLength + d2.targetLength;
             double tol = Math.max(EXTREME_TOLERANCE, sum * 0.005);
             if (D >= sum - tol && D > EPS) {
-                Vec3 anchorPos = d1.pivot.add(delta.scale(d1.targetLength / D));
-                double footY = anchorPos.y - player.getBbHeight() * 0.5;
-                player.setPos(anchorPos.x, footY, anchorPos.z);
-                player.setDeltaMovement(0, 0, 0);
+                Vec3d anchorPos = d1.pivot.add(delta.multiply(d1.targetLength / D));
+                double footY = anchorPos.y - player.getHeight() * 0.5;
+                player.setPosition(anchorPos.x, footY, anchorPos.z);
+                player.setVelocity(0, 0, 0);
                 player.fallDistance = 0;
-                player.hurtMarked = true;
+                player.velocityModified = true;
                 return;
             }
         }
@@ -179,47 +180,47 @@ public final class HookController {
             if (!d.hook.isModeB()) continue;
             if (!d.hook.consumeNeedsNoviceKick()) continue;
 
-            Vec3 vRadial = d.n.scale(-NOVICE_INITIAL_SHRINK);
+            Vec3d vRadial = d.n.multiply(-NOVICE_INITIAL_SHRINK);
 
-            Vec3 look = player.getLookAngle();
-            Vec3 lookTangent = look.subtract(d.n.scale(look.dot(d.n)));
+            Vec3d look = player.getRotationVector();
+            Vec3d lookTangent = look.subtract(d.n.multiply(look.dotProduct(d.n)));
             double tLen = lookTangent.length();
-            Vec3 tangent;
+            Vec3d tangent;
             if (tLen > EPS) {
-                tangent = lookTangent.scale(1.0 / tLen);
+                tangent = lookTangent.multiply(1.0 / tLen);
             } else {
                 double nhx = d.n.x, nhz = d.n.z;
                 double nhLen = Math.sqrt(nhx * nhx + nhz * nhz);
                 if (nhLen > EPS) {
-                    tangent = new Vec3(-nhz / nhLen, 0.0, nhx / nhLen);
+                    tangent = new Vec3d(-nhz / nhLen, 0.0, nhx / nhLen);
                 } else {
-                    float yawRad = player.yBodyRot * ((float) Math.PI / 180F);
-                    tangent = new Vec3(-Math.cos(yawRad), 0.0, -Math.sin(yawRad));
+                    float yawRad = player.bodyYaw * ((float) Math.PI / 180F);
+                    tangent = new Vec3d(-Math.cos(yawRad), 0.0, -Math.sin(yawRad));
                 }
             }
-            Vec3 vTangent = tangent.scale(NOVICE_TANGENT_KICK);
+            Vec3d vTangent = tangent.multiply(NOVICE_TANGENT_KICK);
 
-            Vec3 vKick = vRadial.add(vTangent);
-            player.setDeltaMovement(vKick);
+            Vec3d vKick = vRadial.add(vTangent);
+            player.setVelocity(vKick);
             player.fallDistance = 0;
-            player.hurtMarked = true;
+            player.velocityModified = true;
             return;
         }
 
         // B 模式 XPBD 摆物理:
         // 1. 用 vanilla 已算好的 deltaMovement (已含重力 -0.08 + 玩家输入)
-        Vec3 v = player.getDeltaMovement();
+        Vec3d v = player.getVelocity();
         // 2. 位置预测 (dt = 1 tick)
-        Vec3 xPred = ownerCenter.add(v);
+        Vec3d xPred = ownerCenter.add(v);
 
         // 3. 位置层球面约束: 迭代把 xPred 投影回所有球面内
         for (int iter = 0; iter < SOLVER_ITERATIONS; iter++) {
             boolean corrected = false;
             for (HookData d : data) {
-                Vec3 delta = xPred.subtract(d.pivot);
+                Vec3d delta = xPred.subtract(d.pivot);
                 double len = delta.length();
                 if (len > d.targetLength + EPS && len > EPS) {
-                    xPred = d.pivot.add(delta.scale(d.targetLength / len));
+                    xPred = d.pivot.add(delta.multiply(d.targetLength / len));
                     corrected = true;
                 }
             }
@@ -227,7 +228,7 @@ public final class HookController {
         }
 
         // 4. 从位置修正反推速度 (量纲正确, 无径向内推残留)
-        Vec3 vNew = xPred.subtract(ownerCenter);
+        Vec3d vNew = xPred.subtract(ownerCenter);
 
         // 5. 收紧泵浦: W 输入且真实收缩时, 沿朝向切平面投影加速 (自然收敛)
         // novice (tier 0) 屏蔽泵浦: 只能靠命中初动能, 按 W 无效
@@ -238,31 +239,31 @@ public final class HookController {
             double shrink = d.L - d.targetLength;
             if (shrink <= EPS) continue;
 
-            Vec3 look = player.getLookAngle();
-            Vec3 tangent = look.subtract(d.n.scale(look.dot(d.n)));
+            Vec3d look = player.getRotationVector();
+            Vec3d tangent = look.subtract(d.n.multiply(look.dotProduct(d.n)));
             double tLen = tangent.length();
             if (tLen <= EPS) continue;
-            tangent = tangent.scale(1.0 / tLen);
+            tangent = tangent.multiply(1.0 / tLen);
 
-            double vTangent = vNew.dot(tangent);
+            double vTangent = vNew.dotProduct(tangent);
             double convergence = Math.max(0.0, 1.0 - vTangent / MAX_SPEED);
             double boost = shrink * PUMP_GAIN * convergence;
             if (boost > PUMP_MAX_PER_TICK) boost = PUMP_MAX_PER_TICK;
-            vNew = vNew.add(tangent.scale(boost));
+            vNew = vNew.add(tangent.multiply(boost));
         }
 
         // 6. 阻尼
-        vNew = vNew.scale(DAMPING);
+        vNew = vNew.multiply(DAMPING);
 
         // 7. 总速限
         double vLen = vNew.length();
         if (vLen > MAX_SPEED) {
-            vNew = vNew.scale(MAX_SPEED / vLen);
+            vNew = vNew.multiply(MAX_SPEED / vLen);
         }
 
-        player.setDeltaMovement(vNew);
+        player.setVelocity(vNew);
         player.fallDistance = 0;
-        player.hurtMarked = true;
+        player.velocityModified = true;
     }
 
     /** A 模式: 匀速收紧到 STOP_DISTANCE. B 模式: W/S 输入调整. */
@@ -284,5 +285,5 @@ public final class HookController {
         return Math.max(GrapplingHookEntity.STOP_DISTANCE, current - hook.getPullSpeed());
     }
 
-    private record HookData(GrapplingHookEntity hook, Vec3 pivot, Vec3 n, double L, double targetLength) {}
+    private record HookData(GrapplingHookEntity hook, Vec3d pivot, Vec3d n, double L, double targetLength) {}
 }

@@ -2,11 +2,11 @@ package ly.ssc_furniture.server;
 
 import ly.ssc_furniture.SSCFurniture;
 import ly.ssc_furniture.entity.GrapplingHookEntity;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
-
+import ly.ssc_furniture.compat.SscFormRecognition;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
@@ -25,12 +25,12 @@ public final class HookRegistry {
     private HookRegistry() {}
 
     /** 命中瞬间调用: A 模式最多 1 根; B 模式: 蜘蛛永久形态(tier>=3)最多 2 根, 否则最多 1 根; 超出时移除最老. */
-    public static int addStuck(Player owner, GrapplingHookEntity hook) {
+    public static int addStuck(PlayerEntity owner, GrapplingHookEntity hook) {
         if (owner == null) return -1;
-        LinkedList<Integer> list = HOOKS.computeIfAbsent(owner.getUUID(), k -> new LinkedList<>());
+        LinkedList<Integer> list = HOOKS.computeIfAbsent(owner.getUuid(), k -> new LinkedList<>());
         int cap;
         if (hook.isModeB()) {
-            SSCFurniture.SpiderFormInfo info = SSCFurniture.getSpiderFormInfo(owner);
+            SscFormRecognition.SpiderFormInfo info = SscFormRecognition.getSpiderFormInfo(owner);
             int tier = (info != null) ? info.tier : 0;
             cap = (tier >= 3) ? MAX_STUCK_HOOKS_B_MODE_PERMANENT : MAX_STUCK_HOOKS_B_MODE_LOW_TIER;
         } else {
@@ -47,7 +47,7 @@ public final class HookRegistry {
         }
         list.addLast(hook.getId());
         for (Integer oldest : toDiscard) {
-            Entity e = hook.level().getEntity(oldest);
+            Entity e = hook.getWorld().getEntityById(oldest);
             if (e instanceof GrapplingHookEntity oldHook && !oldHook.isRemoved()) {
                 oldHook.discard();
             }
@@ -55,20 +55,20 @@ public final class HookRegistry {
         return removed;
     }
 
-    public static void remove(Player owner, int entityId) {
+    public static void remove(PlayerEntity owner, int entityId) {
         if (owner == null) return;
-        LinkedList<Integer> list = HOOKS.get(owner.getUUID());
+        LinkedList<Integer> list = HOOKS.get(owner.getUuid());
         if (list == null) return;
         list.removeFirstOccurrence(entityId);
     }
 
-    public static List<GrapplingHookEntity> getStuckHooks(ServerPlayer player) {
-        LinkedList<Integer> list = HOOKS.get(player.getUUID());
+    public static List<GrapplingHookEntity> getStuckHooks(ServerPlayerEntity player) {
+        LinkedList<Integer> list = HOOKS.get(player.getUuid());
         if (list == null || list.isEmpty()) return List.of();
-        ServerLevel level = player.serverLevel();
+        ServerWorld level = player.getServerWorld();
         List<GrapplingHookEntity> out = new ArrayList<>(list.size());
         list.removeIf(id -> {
-            Entity e = level.getEntity(id);
+            Entity e = level.getEntityById(id);
             if (e instanceof GrapplingHookEntity hook && !hook.isRemoved()) {
                 out.add(hook);
                 return false;
@@ -78,18 +78,18 @@ public final class HookRegistry {
         return out;
     }
 
-    public static void clearPlayer(Player owner) {
+    public static void clearPlayer(PlayerEntity owner) {
         if (owner == null) return;
-        HOOKS.remove(owner.getUUID());
+        HOOKS.remove(owner.getUuid());
     }
 
     /** 服务端: 玩家当前是否已有任意 B 模式 stuck 钩存在. */
-    public static boolean hasAnyStuckModeB(Player owner) {
+    public static boolean hasAnyStuckModeB(PlayerEntity owner) {
         if (owner == null) return false;
-        LinkedList<Integer> list = HOOKS.get(owner.getUUID());
+        LinkedList<Integer> list = HOOKS.get(owner.getUuid());
         if (list == null || list.isEmpty()) return false;
         for (Integer id : list) {
-            Entity e = owner.level().getEntity(id);
+            Entity e = owner.getWorld().getEntityById(id);
             if (e instanceof GrapplingHookEntity hook && !hook.isRemoved() && hook.isModeB()) {
                 return true;
             }
@@ -98,12 +98,12 @@ public final class HookRegistry {
     }
 
     /** 服务端: 玩家当前是否已有任意 A 模式 stuck 钩存在. */
-    public static boolean hasAnyStuckModeA(Player owner) {
+    public static boolean hasAnyStuckModeA(PlayerEntity owner) {
         if (owner == null) return false;
-        LinkedList<Integer> list = HOOKS.get(owner.getUUID());
+        LinkedList<Integer> list = HOOKS.get(owner.getUuid());
         if (list == null || list.isEmpty()) return false;
         for (Integer id : list) {
-            Entity e = owner.level().getEntity(id);
+            Entity e = owner.getWorld().getEntityById(id);
             if (e instanceof GrapplingHookEntity hook && !hook.isRemoved() && !hook.isModeB()) {
                 return true;
             }

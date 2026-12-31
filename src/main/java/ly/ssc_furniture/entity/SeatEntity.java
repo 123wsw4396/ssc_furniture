@@ -1,34 +1,34 @@
 package ly.ssc_furniture.entity;
 
 import ly.ssc_furniture.SSCFurniture;
-import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.state.BlockState;
-
+import ly.ssc_furniture.compat.SscFormRecognition;
+import net.minecraft.block.BlockState;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
 import java.util.List;
 
 public class SeatEntity extends Entity {
 
     private static final double BASE_OFFSET = -0.4D;
-    private static final ResourceLocation ANUBIS_WOLF_3 =
-            new ResourceLocation("shape-shifter-curse", "anubis_wolf_3");
+    private static final Identifier ANUBIS_WOLF_3 =
+            new Identifier("shape-shifter-curse", "anubis_wolf_3");
 
     private BlockPos seatPos;
 
-    public SeatEntity(EntityType<? extends SeatEntity> type, Level level) {
+    public SeatEntity(EntityType<? extends SeatEntity> type, World level) {
         super(type, level);
-        this.noPhysics = true;
+        this.noClip = true;
     }
 
-    public SeatEntity(Level level, BlockPos pos, double yOffset) {
+    public SeatEntity(World level, BlockPos pos, double yOffset) {
         this(ModEntities.SEAT, level);
         this.seatPos = pos;
-        this.setPos(pos.getX() + 0.5, pos.getY() + yOffset, pos.getZ() + 0.5);
+        this.setPosition(pos.getX() + 0.5, pos.getY() + yOffset, pos.getZ() + 0.5);
     }
 
     public BlockPos getSeatPos() {
@@ -36,10 +36,10 @@ public class SeatEntity extends Entity {
     }
 
     @Override
-    public double getPassengersRidingOffset() {
-        List<Entity> passengers = getPassengers();
-        if (!passengers.isEmpty() && passengers.get(0) instanceof Player player) {
-            ResourceLocation formId = SSCFurniture.getPlayerFormId(player);
+    public double getMountedHeightOffset() {
+        List<Entity> passengers = getPassengerList();
+        if (!passengers.isEmpty() && passengers.get(0) instanceof PlayerEntity player) {
+            Identifier formId = SscFormRecognition.getPlayerFormId(player);
             if (formId != null && formId.equals(ANUBIS_WOLF_3)) {
                 return BASE_OFFSET + 0.2D;
             }
@@ -50,36 +50,36 @@ public class SeatEntity extends Entity {
     @Override
     public void tick() {
         super.tick();
-        if (level().isClientSide) return;
+        if (getWorld().isClient) return;
 
         if (seatPos == null) {
             discard();
             return;
         }
-        if (getPassengers().isEmpty()) {
+        if (getPassengerList().isEmpty()) {
             discard();
             return;
         }
-        BlockState state = level().getBlockState(seatPos);
+        BlockState state = getWorld().getBlockState(seatPos);
         if (!(state.getBlock() instanceof ly.ssc_furniture.block.FourLeggedCushionBlock)) {
-            ejectPassengers();
+            removeAllPassengers();
             discard();
         }
     }
 
     @Override
-    protected void defineSynchedData() {
+    protected void initDataTracker() {
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag tag) {
+    protected void readCustomDataFromNbt(NbtCompound tag) {
         if (tag.contains("SeatX")) {
             this.seatPos = new BlockPos(tag.getInt("SeatX"), tag.getInt("SeatY"), tag.getInt("SeatZ"));
         }
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag tag) {
+    protected void writeCustomDataToNbt(NbtCompound tag) {
         if (seatPos != null) {
             tag.putInt("SeatX", seatPos.getX());
             tag.putInt("SeatY", seatPos.getY());
@@ -88,12 +88,12 @@ public class SeatEntity extends Entity {
     }
 
     @Override
-    public boolean shouldRenderAtSqrDistance(double dist) {
+    public boolean shouldRender(double dist) {
         return false;
     }
 
     @Override
-    public boolean isPickable() {
+    public boolean canHit() {
         return false;
     }
 

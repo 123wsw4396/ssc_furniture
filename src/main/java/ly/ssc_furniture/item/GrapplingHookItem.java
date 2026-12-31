@@ -4,17 +4,19 @@ import ly.ssc_furniture.SSCFurniture;
 import ly.ssc_furniture.entity.GrapplingHookEntity;
 import ly.ssc_furniture.server.HookRegistry;
 import ly.ssc_furniture.sound.ModSounds;
+import ly.ssc_furniture.compat.SscFormRecognition;
+import ly.ssc_furniture.compat.SscManaAccess;
+import net.minecraft.client.item.TooltipContext;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.text.Text;
+import net.minecraft.util.Hand;
+import net.minecraft.util.TypedActionResult;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
 import java.util.List;
-import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.Vec3;
 
 public class GrapplingHookItem extends Item {
 
@@ -25,15 +27,15 @@ public class GrapplingHookItem extends Item {
     private static final double DISTANCE_BONUS = 11.0;
     private static final double SPEED_MULT = 0.25;
 
-    public GrapplingHookItem(Properties properties) {
+    public GrapplingHookItem(Settings properties) {
         super(properties);
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("item.ssc_furniture.grappling_hook.tooltip"));
-        tooltip.add(Component.translatable("item.ssc_furniture.grappling_hook.tooltip.mode_b"));
-        super.appendHoverText(stack, level, tooltip, flag);
+    public void appendTooltip(ItemStack stack, World level, List<Text> tooltip, TooltipContext flag) {
+        tooltip.add(Text.translatable("item.ssc_furniture.grappling_hook.tooltip"));
+        tooltip.add(Text.translatable("item.ssc_furniture.grappling_hook.tooltip.mode_b"));
+        super.appendTooltip(stack, level, tooltip, flag);
     }
 
     public static double getSilkCostForTier(int tier) {
@@ -53,28 +55,28 @@ public class GrapplingHookItem extends Item {
     }
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-        ItemStack stack = player.getItemInHand(hand);
+    public TypedActionResult<ItemStack> use(World level, PlayerEntity player, Hand hand) {
+        ItemStack stack = player.getStackInHand(hand);
 
-        SSCFurniture.SpiderFormInfo spiderInfo = SSCFurniture.getSpiderFormInfo(player);
+        SscFormRecognition.SpiderFormInfo spiderInfo = SscFormRecognition.getSpiderFormInfo(player);
         if (spiderInfo == null) {
-            if (!level.isClientSide) {
-                player.displayClientMessage(
-                        Component.translatable("item.ssc_furniture.grappling_hook.not_spider"), true);
+            if (!level.isClient) {
+                player.sendMessage(
+                        Text.translatable("item.ssc_furniture.grappling_hook.not_spider"), true);
             }
-            return InteractionResultHolder.fail(stack);
+            return TypedActionResult.fail(stack);
         }
 
         int tier = Math.min(spiderInfo.tier, 3);
         double cost = getSilkCostForTier(tier);
 
-        double silk = SSCFurniture.getPlayerSilk(player);
+        double silk = SscManaAccess.getPlayerSilk(player);
         if (silk < cost) {
-            if (!level.isClientSide) {
-                player.displayClientMessage(
-                        Component.translatable("item.ssc_furniture.grappling_hook.no_silk", (int) cost), true);
+            if (!level.isClient) {
+                player.sendMessage(
+                        Text.translatable("item.ssc_furniture.grappling_hook.no_silk", (int) cost), true);
             }
-            return InteractionResultHolder.fail(stack);
+            return TypedActionResult.fail(stack);
         }
 
         boolean modeB;
@@ -83,28 +85,28 @@ public class GrapplingHookItem extends Item {
         } else if (HookRegistry.hasAnyStuckModeB(player)) {
             modeB = true;
         } else {
-            modeB = player.isShiftKeyDown();
+            modeB = player.isSneaking();
         }
 
-        if (!level.isClientSide) {
+        if (!level.isClient) {
             fireHook(player, level, spiderInfo, modeB, cost);
-            stack.hurtAndBreak(1, player, p -> p.broadcastBreakEvent(hand));
+            stack.damage(1, player, p -> p.sendToolBreakStatus(hand));
         }
 
-        player.getCooldowns().addCooldown(this, 20);
-        return InteractionResultHolder.success(stack);
+        player.getItemCooldownManager().set(this, 20);
+        return TypedActionResult.success(stack);
     }
 
     /**
      * 发射钩爪. 由手持 use() 与饰品 Mixin 共享.
      * 调用前需自行检查 silk 是否足够. 不会 hurtAndBreak (由 caller 处理).
      */
-    public static void fireHook(Player player, Level level,
-                                SSCFurniture.SpiderFormInfo spiderInfo,
+    public static void fireHook(PlayerEntity player, World level,
+                                SscFormRecognition.SpiderFormInfo spiderInfo,
                                 boolean modeB, double silkCost) {
-        if (level.isClientSide) return;
+        if (level.isClient) return;
 
-        SSCFurniture.tryConsumeSilk(player, silkCost);
+        SscManaAccess.tryConsumeSilk(player, silkCost);
 
         int tier = Math.min(spiderInfo.tier, 3);
         double mult = 1.0 + SPEED_MULT * tier / 3.0;
@@ -118,18 +120,18 @@ public class GrapplingHookItem extends Item {
         hook.setBModeSpeed(0.022 * spiderInfo.tier);
         hook.setModeB(modeB);
         hook.setNovice(spiderInfo.tier == 0);
-        Vec3 look = player.getLookAngle();
-        float bodyYawRad = player.yBodyRot * ((float) Math.PI / 180F);
+        Vec3d look = player.getRotationVector();
+        float bodyYawRad = player.bodyYaw * ((float) Math.PI / 180F);
         double backX = -Math.sin(bodyYawRad);
         double backZ = Math.cos(bodyYawRad);
         double backOffset = spiderInfo.tier >= 3 ? 0.75 : 0.5;
         double spawnX = player.getX() - backX * backOffset;
         double spawnZ = player.getZ() - backZ * backOffset;
         double spawnY = player.getY() + (spiderInfo.tier >= 3 ? 0.7 : 0.9);
-        hook.setPos(spawnX, spawnY, spawnZ);
-        hook.shoot(look.x, look.y, look.z, shootVel, 0.5F);
-        level.addFreshEntity(hook);
+        hook.setPosition(spawnX, spawnY, spawnZ);
+        hook.setVelocity(look.x, look.y, look.z, shootVel, 0.5F);
+        level.spawnEntity(hook);
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                ModSounds.GRAPPLING_HOOK_SHOOT, SoundSource.PLAYERS, 0.5F, 0.4F);
+                ModSounds.GRAPPLING_HOOK_SHOOT, SoundCategory.PLAYERS, 0.5F, 0.4F);
     }
 }

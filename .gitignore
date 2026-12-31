@@ -42,3 +42,7 @@ replay_*.log
 # template archive
 
 ssc_furniture-template-1.20.1.zip
+
+# local dev workflow notes (do not commit)
+
+AGENTS.md

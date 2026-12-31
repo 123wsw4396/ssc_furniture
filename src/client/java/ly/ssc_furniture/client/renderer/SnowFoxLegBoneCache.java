@@ -1,17 +1,17 @@
 package ly.ssc_furniture.client.renderer;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 import software.bernie.geckolib.cache.GeckoLibCache;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.util.RenderUtils;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.util.Identifier;
 import org.joml.Matrix4f;
 
 public final class SnowFoxLegBoneCache {
 
-    private static final ResourceLocation REFERENCE_GEO =
-            new ResourceLocation("ssc_furniture", "geo/entity/snow_fox_leg_reference.geo.json");
+    private static final Identifier REFERENCE_GEO =
+            new Identifier("ssc_furniture", "geo/entity/snow_fox_leg_reference.geo.json");
 
     private static Matrix4f leftPad2Matrix;
     private static Matrix4f rightPad2Matrix;
@@ -53,11 +53,11 @@ public final class SnowFoxLegBoneCache {
         }
         if (cur == null) return null;
 
-        PoseStack ps = new PoseStack();
+        MatrixStack ps = new MatrixStack();
         for (GeoBone b : chain) {
             RenderUtils.prepMatrixForBone(ps, b);
         }
-        return new Matrix4f(ps.last().pose());
+        return new Matrix4f(ps.peek().getPositionMatrix());
     }
 
     private static void tryLoad() {

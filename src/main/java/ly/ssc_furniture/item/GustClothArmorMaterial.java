@@ -1,11 +1,11 @@
 package ly.ssc_furniture.item;
 
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.item.ArmorItem;
-import net.minecraft.world.item.ArmorMaterial;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.item.ArmorItem;
+import net.minecraft.item.ArmorMaterial;
+import net.minecraft.item.Items;
+import net.minecraft.recipe.Ingredient;
+import net.minecraft.sound.SoundEvent;
+import net.minecraft.sound.SoundEvents;
 
 /**
  * 轻快缠布装甲材质:
@@ -21,24 +21,24 @@ public enum GustClothArmorMaterial implements ArmorMaterial {
     private static final int BOOTS_DURABILITY = 156;
 
     @Override
-    public int getDurabilityForType(ArmorItem.Type type) {
+    public int getDurability(ArmorItem.Type type) {
         return type == ArmorItem.Type.BOOTS ? BOOTS_DURABILITY : 0;
     }
 
     @Override
-    public int getDefenseForType(ArmorItem.Type type) {
+    public int getProtection(ArmorItem.Type type) {
         return 0;
     }
 
     @Override
-    public int getEnchantmentValue() { return 15; }
+    public int getEnchantability() { return 15; }
 
     @Override
-    public SoundEvent getEquipSound() { return SoundEvents.ARMOR_EQUIP_LEATHER; }
+    public SoundEvent getEquipSound() { return SoundEvents.ITEM_ARMOR_EQUIP_LEATHER; }
 
     @Override
     public Ingredient getRepairIngredient() {
-        return Ingredient.of(Items.STRING);
+        return Ingredient.ofItems(Items.STRING);
     }
 
     @Override

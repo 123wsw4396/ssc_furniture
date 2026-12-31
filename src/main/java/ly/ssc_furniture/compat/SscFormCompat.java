@@ -1,7 +1,7 @@
 package ly.ssc_furniture.compat;
 
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.util.Identifier;
 import net.onixary.shapeShifterCurseFabric.player_form.IForm;
 import net.onixary.shapeShifterCurseFabric.player_form.forms.Form_AnubisWolf3;
 import net.onixary.shapeShifterCurseFabric.player_form.forms.Form_Bat2;
@@ -59,9 +59,9 @@ public final class SscFormCompat {
 
     private SscFormCompat() {}
 
-    private static final Map<ResourceLocation, LegType> apiRegistry = new HashMap<>();
-    private static final Map<ResourceLocation, LegType> dataRegistry = new HashMap<>();
-    private static final Map<ResourceLocation, LegType> builtinRegistry = new LinkedHashMap<>();
+    private static final Map<Identifier, LegType> apiRegistry = new HashMap<>();
+    private static final Map<Identifier, LegType> dataRegistry = new HashMap<>();
+    private static final Map<Identifier, LegType> builtinRegistry = new LinkedHashMap<>();
 
     private static final Pattern OFFICIAL_ID_PATTERN =
         Pattern.compile("^(snow_fox|anubis_wolf|familiar_fox|ocelot|bat)_(\\d+).*$");
@@ -79,13 +79,13 @@ public final class SscFormCompat {
         // 覆盖 SSC 官方 5 家的 tier 2/3 全部 formID (含裸 NormalForm 的 anubis_wolf_2), 作为正则之外的显式兜底.
         String[] families = { "snow_fox", "anubis_wolf", "familiar_fox", "ocelot", "bat" };
         for (String fam : families) {
-            builtinRegistry.put(new ResourceLocation("shape-shifter-curse", fam + "_2"), LegType.DIGITIGRADE);
-            builtinRegistry.put(new ResourceLocation("shape-shifter-curse", fam + "_3"), LegType.QUADRUPED);
+            builtinRegistry.put(new Identifier("shape-shifter-curse", fam + "_2"), LegType.DIGITIGRADE);
+            builtinRegistry.put(new Identifier("shape-shifter-curse", fam + "_3"), LegType.QUADRUPED);
         }
     }
 
     /** 供其它 mod 在自己的 onInitialize 里注册. 覆盖同名旧值. */
-    public static void registerLegType(ResourceLocation formId, LegType type) {
+    public static void registerLegType(Identifier formId, LegType type) {
         if (formId == null || type == null) return;
         apiRegistry.put(formId, type);
     }
@@ -96,17 +96,17 @@ public final class SscFormCompat {
     }
 
     /** 供 LegTypeDataLoader 使用: 追加数据包条目. */
-    static void putDataRegistry(ResourceLocation formId, LegType type) {
+    static void putDataRegistry(Identifier formId, LegType type) {
         if (formId == null || type == null) return;
         dataRegistry.put(formId, type);
     }
 
     /** 主入口: 优先级链判定. 无法识别返回 null. */
-    public static LegType getLegType(Player player) {
+    public static LegType getLegType(PlayerEntity player) {
         if (player == null) return null;
         IForm form = SscFormAccess.getCurrentForm(player);
         if (form == null) return null;
-        ResourceLocation id = SscFormAccess.getFormId(form);
+        Identifier id = SscFormAccess.getFormId(form);
 
         // 1) Java API
         if (id != null) {
@@ -139,7 +139,7 @@ public final class SscFormCompat {
         return null;
     }
 
-    public static boolean isBeastLeg(Player player) {
+    public static boolean isBeastLeg(PlayerEntity player) {
         LegType t = getLegType(player);
         return t == LegType.DIGITIGRADE || t == LegType.QUADRUPED;
     }
@@ -163,8 +163,8 @@ public final class SscFormCompat {
     }
 
     /** Debug 用: 快照当前所有注册来源, 便于 /command 或调试. */
-    public static Map<String, Map<ResourceLocation, LegType>> dumpAll() {
-        Map<String, Map<ResourceLocation, LegType>> out = new LinkedHashMap<>();
+    public static Map<String, Map<Identifier, LegType>> dumpAll() {
+        Map<String, Map<Identifier, LegType>> out = new LinkedHashMap<>();
         out.put("api",     Collections.unmodifiableMap(new HashMap<>(apiRegistry)));
         out.put("data",    Collections.unmodifiableMap(new HashMap<>(dataRegistry)));
         out.put("builtin", Collections.unmodifiableMap(new HashMap<>(builtinRegistry)));

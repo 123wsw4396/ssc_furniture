@@ -26,6 +26,11 @@ repositories {
 loom {
 	splitEnvironmentSourceSets()
 
+	mixin {
+		useLegacyMixinAp = true
+		defaultRefmapName = "ssc_furniture-refmap.json"
+	}
+
 	mods {
 		"ssc_furniture" {
 			sourceSet sourceSets.main
@@ -43,7 +48,7 @@ fabricApi {
 dependencies {
 	// To change the versions see the gradle.properties file
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	mappings loom.officialMojangMappings()
+	mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
 	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
 	// Fabric API. This is technically optional, but you probably want it anyway.
@@ -52,7 +57,7 @@ dependencies {
 	// Local mod dependency: Shape Shifter Curse - COMPILE ONLY.
 	// At runtime it (and its nested apoli/etc) is loaded from run/mods like a real instance;
 	// consuming it as a dev-classpath mod breaks its nested jar-in-jar handling.
-	modCompileOnly files("libs/shape-shifter-curse-fabric-1.10.0.jar")
+	modCompileOnly files("libs/shape-shifter-curse-fabric-1.10.4.jar")
 
 	// GeckoLib (model/animation)
 	modImplementation "software.bernie.geckolib:geckolib-fabric-1.20.1:${project.geckolib_version}"
@@ -63,6 +68,10 @@ dependencies {
 	// Trinkets (soft dependency): compile-only so its API is available to javac
 	// but users are NOT required to install it at runtime.
 	modCompileOnly "dev.emi:trinkets:3.7.2"
+}
+
+configurations.configureEach {
+	exclude group: "io.github.llamalad7", module: "mixinextras-fabric"
 }
 
 processResources {

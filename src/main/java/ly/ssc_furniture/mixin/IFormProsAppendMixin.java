@@ -1,8 +1,8 @@
 package ly.ssc_furniture.mixin;
 
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.text.MutableText;
+import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 import net.onixary.shapeShifterCurseFabric.data.CodexData;
 import net.onixary.shapeShifterCurseFabric.player_form.IForm;
 import org.spongepowered.asm.mixin.Mixin;
@@ -13,10 +13,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(IForm.class)
 public interface IFormProsAppendMixin {
 	@Inject(method = "getContentText", at = @At("RETURN"), cancellable = true)
-	default void ssc_furniture$appendSpiderPros(CodexData.ContentType type, CallbackInfoReturnable<Component> cir) {
+	default void ssc_furniture$appendSpiderPros(CodexData.ContentType type, CallbackInfoReturnable<Text> cir) {
 		if (type != CodexData.ContentType.PROS) return;
 		IForm self = (IForm) this;
-		ResourceLocation id = self.getFormID();
+		Identifier id = self.getFormID();
 		if (id == null) return;
 		if (!"shape-shifter-curse".equals(id.getNamespace())) return;
 		String appendKey;
@@ -26,11 +26,11 @@ public interface IFormProsAppendMixin {
 			case "spider_3" -> appendKey = "codex.append.ssc_furniture.spider_3.pros";
 			default -> { return; }
 		}
-		Component original = cir.getReturnValue();
+		Text original = cir.getReturnValue();
 		if (original == null) return;
-		MutableComponent appended = Component.empty()
+		MutableText appended = Text.empty()
 				.append(original)
-				.append(Component.translatable(appendKey));
+				.append(Text.translatable(appendKey));
 		cir.setReturnValue(appended);
 	}
 }

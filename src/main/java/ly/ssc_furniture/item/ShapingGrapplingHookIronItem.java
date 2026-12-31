@@ -1,14 +1,13 @@
 package ly.ssc_furniture.item;
 
 import java.util.List;
-
-import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.level.Level;
+import net.minecraft.client.item.TooltipContext;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
+import net.minecraft.text.Text;
+import net.minecraft.world.World;
 import net.onixary.shapeShifterCurseFabric.items.accessory.AccessoryItem;
 
 /**
@@ -17,21 +16,21 @@ import net.onixary.shapeShifterCurseFabric.items.accessory.AccessoryItem;
  */
 public class ShapingGrapplingHookIronItem extends AccessoryItem {
 
-    public ShapingGrapplingHookIronItem(Properties settings) {
+    public ShapingGrapplingHookIronItem(Settings settings) {
         super(settings);
     }
 
     @Override
     public void onEquip(ItemStack stack, LivingEntity owner, SlotData slotData) {
-        if (owner.level().isClientSide) return;
-        owner.level().playSound(null, owner.getX(), owner.getY(), owner.getZ(),
-                SoundEvents.ARMOR_EQUIP_IRON, SoundSource.PLAYERS, 1.0F, 1.0F);
+        if (owner.getWorld().isClient) return;
+        owner.getWorld().playSound(null, owner.getX(), owner.getY(), owner.getZ(),
+                SoundEvents.ITEM_ARMOR_EQUIP_IRON, SoundCategory.PLAYERS, 1.0F, 1.0F);
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("item.ssc_furniture.shaping_grappling_hook.tooltip"));
-        tooltip.add(Component.translatable("item.ssc_furniture.shaping_grappling_hook.tooltip.usage"));
-        super.appendHoverText(stack, level, tooltip, flag);
+    public void appendTooltip(ItemStack stack, World level, List<Text> tooltip, TooltipContext flag) {
+        tooltip.add(Text.translatable("item.ssc_furniture.shaping_grappling_hook.tooltip"));
+        tooltip.add(Text.translatable("item.ssc_furniture.shaping_grappling_hook.tooltip.usage"));
+        super.appendTooltip(stack, level, tooltip, flag);
     }
 }

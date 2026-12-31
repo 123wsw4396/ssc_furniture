@@ -4,34 +4,34 @@ import ly.ssc_furniture.SSCFurniture;
 import ly.ssc_furniture.block.ModBlocks;
 import ly.ssc_furniture.item.ModItems;
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
-import net.minecraft.core.Registry;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.item.ItemGroup;
+import net.minecraft.item.ItemStack;
+import net.minecraft.registry.Registries;
+import net.minecraft.registry.Registry;
+import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 
 public class ModItemGroup {
 
-    public static final CreativeModeTab SSC_FURNITURE_TAB = Registry.register(
-            BuiltInRegistries.CREATIVE_MODE_TAB,
-            new ResourceLocation(SSCFurniture.MOD_ID, "ssc_furniture"),
+    public static final ItemGroup SSC_FURNITURE_TAB = Registry.register(
+            Registries.ITEM_GROUP,
+            new Identifier(SSCFurniture.MOD_ID, "ssc_furniture"),
             FabricItemGroup.builder()
-                    .title(Component.translatable("itemGroup.ssc_furniture"))
+                    .displayName(Text.translatable("itemGroup.ssc_furniture"))
                     .icon(() -> new ItemStack(ModBlocks.BATHTUB_BED))
-                    .displayItems((context, entries) -> {
-                        entries.accept(ModBlocks.WATERBED);
-                        entries.accept(ModBlocks.BATHTUB_BED);
-                        entries.accept(ModBlocks.FOUR_LEGGED_CUSHION);
-                        entries.accept(ModBlocks.DIGESTION_WEB_BOX);
-                        entries.accept(ModBlocks.BAT_CLIMBING_SCAFFOLD);
-                        entries.accept(ModItems.AMETHYST_SWORD);
-                        entries.accept(ModItems.AMETHYST_AXE);
-                        entries.accept(ModItems.IRON_GRAPPLING_HOOK);
-                        entries.accept(ModItems.DIAMOND_GRAPPLING_HOOK);
-                        entries.accept(ModItems.SHAPING_GRAPPLING_HOOK_IRON);
-                        entries.accept(ModItems.SHAPING_GRAPPLING_HOOK_DIAMOND);
-                        entries.accept(ModItems.GUST_CLOTH_FOR_FOOT_BINDING);
+                    .entries((context, entries) -> {
+                        entries.add(ModBlocks.WATERBED);
+                        entries.add(ModBlocks.BATHTUB_BED);
+                        entries.add(ModBlocks.FOUR_LEGGED_CUSHION);
+                        entries.add(ModBlocks.DIGESTION_WEB_BOX);
+                        entries.add(ModBlocks.BAT_CLIMBING_SCAFFOLD);
+                        entries.add(ModItems.AMETHYST_SWORD);
+                        entries.add(ModItems.AMETHYST_AXE);
+                        entries.add(ModItems.IRON_GRAPPLING_HOOK);
+                        entries.add(ModItems.DIAMOND_GRAPPLING_HOOK);
+                        entries.add(ModItems.SHAPING_GRAPPLING_HOOK_IRON);
+                        entries.add(ModItems.SHAPING_GRAPPLING_HOOK_DIAMOND);
+                        entries.add(ModItems.GUST_CLOTH_FOR_FOOT_BINDING);
                     })
                     .build()
     );

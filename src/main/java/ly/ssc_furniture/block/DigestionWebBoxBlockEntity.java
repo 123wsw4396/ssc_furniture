@@ -2,6 +2,30 @@ package ly.ssc_furniture.block;
 
 import ly.ssc_furniture.menu.DigestionWebBoxMenu;
 import ly.ssc_furniture.sound.ModSounds;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.entity.LootableContainerBlockEntity;
+import net.minecraft.block.entity.ViewerCountManager;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.inventory.Inventory;
+import net.minecraft.inventory.SidedInventory;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtIntArray;
+import net.minecraft.registry.Registries;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.tag.TagKey;
+import net.minecraft.screen.ScreenHandler;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.collection.DefaultedList;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.world.World;
 import software.bernie.geckolib.animatable.GeoBlockEntity;
 import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.core.animation.AnimatableManager;
@@ -9,33 +33,9 @@ import software.bernie.geckolib.core.animation.AnimationController;
 import software.bernie.geckolib.core.animation.RawAnimation;
 import software.bernie.geckolib.core.object.PlayState;
 import software.bernie.geckolib.util.GeckoLibUtil;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.core.NonNullList;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.IntArrayTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.TagKey;
-import net.minecraft.world.Container;
-import net.minecraft.world.WorldlyContainer;
-import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.ContainerOpenersCounter;
-import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
 
 @SuppressWarnings("removal")
- public class DigestionWebBoxBlockEntity extends RandomizableContainerBlockEntity implements GeoBlockEntity, WorldlyContainer {
+ public class DigestionWebBoxBlockEntity extends LootableContainerBlockEntity implements GeoBlockEntity, SidedInventory {
 
     public static final int CONTAINER_SIZE = 15;
     public static final int DIGEST_TICKS = 200;
@@ -48,39 +48,39 @@ import net.minecraft.world.level.block.state.BlockState;
     private static final RawAnimation CLOSE_ANIM = RawAnimation.begin().thenPlayAndHold(ANIM_CLOSE);
 
     private static final TagKey<Item> ORIGINS_MEAT_TAG =
-            TagKey.create(Registries.ITEM, new ResourceLocation("origins", "meat"));
-    private static final ResourceLocation SPIDER_FLUID_COCOON_ID =
-            new ResourceLocation("shape-shifter-curse", "spider_fluid_cocoon");
+            TagKey.of(RegistryKeys.ITEM, new Identifier("origins", "meat"));
+    private static final Identifier SPIDER_FLUID_COCOON_ID =
+            new Identifier("shape-shifter-curse", "spider_fluid_cocoon");
 
     private static Item spiderFluidCocoonItem = null;
     private static boolean spiderFluidCocoonResolved = false;
 
-    private NonNullList<ItemStack> items = NonNullList.withSize(CONTAINER_SIZE, ItemStack.EMPTY);
+    private DefaultedList<ItemStack> items = DefaultedList.ofSize(CONTAINER_SIZE, ItemStack.EMPTY);
     private final int[] digestProgress = new int[CONTAINER_SIZE];
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
-    private final ContainerOpenersCounter openersCounter = new ContainerOpenersCounter() {
+    private final ViewerCountManager openersCounter = new ViewerCountManager() {
         @Override
-        protected void onOpen(Level level, BlockPos pos, BlockState state) {
-            level.playSound(null, pos, ModSounds.DIGESTION_WEB_BOX_OPEN_CLOSE, SoundSource.BLOCKS,
+        protected void onContainerOpen(World level, BlockPos pos, BlockState state) {
+            level.playSound(null, pos, ModSounds.DIGESTION_WEB_BOX_OPEN_CLOSE, SoundCategory.BLOCKS,
                     0.6F, level.getRandom().nextFloat() * 0.1F + 0.95F);
         }
 
         @Override
-        protected void onClose(Level level, BlockPos pos, BlockState state) {
-            level.playSound(null, pos, ModSounds.DIGESTION_WEB_BOX_OPEN_CLOSE, SoundSource.BLOCKS,
+        protected void onContainerClose(World level, BlockPos pos, BlockState state) {
+            level.playSound(null, pos, ModSounds.DIGESTION_WEB_BOX_OPEN_CLOSE, SoundCategory.BLOCKS,
                     0.6F, level.getRandom().nextFloat() * 0.1F + 0.95F);
         }
 
         @Override
-        protected void openerCountChanged(Level level, BlockPos pos, BlockState state, int oldCount, int newCount) {
-            level.blockEvent(pos, state.getBlock(), 1, newCount);
+        protected void onViewerCountUpdate(World level, BlockPos pos, BlockState state, int oldCount, int newCount) {
+            level.addSyncedBlockEvent(pos, state.getBlock(), 1, newCount);
         }
 
         @Override
-        protected boolean isOwnContainer(Player player) {
-            if (player.containerMenu instanceof DigestionWebBoxMenu menu) {
+        protected boolean isPlayerViewing(PlayerEntity player) {
+            if (player.currentScreenHandler instanceof DigestionWebBoxMenu menu) {
                 return menu.getContainer() == DigestionWebBoxBlockEntity.this;
             }
             return false;
@@ -91,54 +91,54 @@ import net.minecraft.world.level.block.state.BlockState;
         super(ModBlocks.DIGESTION_WEB_BOX_BE, pos, state);
     }
 
-    public Container getContainer() {
+    public Inventory getContainer() {
         return this;
     }
 
     @Override
-    public int getContainerSize() {
+    public int size() {
         return CONTAINER_SIZE;
     }
 
     @Override
-    protected NonNullList<ItemStack> getItems() {
+    protected DefaultedList<ItemStack> getInvStackList() {
         return items;
     }
 
     @Override
-    protected void setItems(NonNullList<ItemStack> list) {
+    protected void setInvStackList(DefaultedList<ItemStack> list) {
         this.items = list;
     }
 
     @Override
-    protected Component getDefaultName() {
-        return Component.translatable("block.ssc_furniture.digestion_web_box");
+    protected Text getContainerName() {
+        return Text.translatable("block.ssc_furniture.digestion_web_box");
     }
 
     @Override
-    protected AbstractContainerMenu createMenu(int id, Inventory inv) {
+    protected ScreenHandler createScreenHandler(int id, PlayerInventory inv) {
         return new DigestionWebBoxMenu(id, inv, this);
     }
 
     @Override
-    public boolean canPlaceItem(int slot, ItemStack stack) {
+    public boolean isValid(int slot, ItemStack stack) {
         return isAcceptedInput(stack);
     }
 
     @Override
-    public int[] getSlotsForFace(Direction side) {
+    public int[] getAvailableSlots(Direction side) {
         int[] slots = new int[CONTAINER_SIZE];
         for (int i = 0; i < CONTAINER_SIZE; i++) slots[i] = i;
         return slots;
     }
 
     @Override
-    public boolean canPlaceItemThroughFace(int slot, ItemStack stack, Direction side) {
+    public boolean canInsert(int slot, ItemStack stack, Direction side) {
         return isAcceptedInput(stack);
     }
 
     @Override
-    public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) {
+    public boolean canExtract(int slot, ItemStack stack, Direction side) {
         return true;
     }
 
@@ -149,15 +149,15 @@ import net.minecraft.world.level.block.state.BlockState;
     }
 
     private static boolean isMeat(ItemStack stack) {
-        if (stack.is(ORIGINS_MEAT_TAG)) return true;
-        var food = stack.getItem().getFoodProperties();
+        if (stack.isIn(ORIGINS_MEAT_TAG)) return true;
+        var food = stack.getItem().getFoodComponent();
         return food != null && food.isMeat();
     }
 
     private static Item getSpiderFluidCocoonItem() {
         if (!spiderFluidCocoonResolved) {
             spiderFluidCocoonResolved = true;
-            spiderFluidCocoonItem = BuiltInRegistries.ITEM.get(SPIDER_FLUID_COCOON_ID);
+            spiderFluidCocoonItem = Registries.ITEM.get(SPIDER_FLUID_COCOON_ID);
             if (spiderFluidCocoonItem == Items.AIR) spiderFluidCocoonItem = null;
         }
         return spiderFluidCocoonItem;
@@ -165,18 +165,18 @@ import net.minecraft.world.level.block.state.BlockState;
 
     private static boolean isSpiderFluidCocoon(ItemStack stack) {
         Item item = getSpiderFluidCocoonItem();
-        return item != null && stack.is(item);
+        return item != null && stack.isOf(item);
     }
 
     @Override
-    public void load(CompoundTag tag) {
-        super.load(tag);
-        this.items = NonNullList.withSize(getContainerSize(), ItemStack.EMPTY);
-        if (!tryLoadLootTable(tag)) {
-            net.minecraft.world.ContainerHelper.loadAllItems(tag, this.items);
+    public void readNbt(NbtCompound tag) {
+        super.readNbt(tag);
+        this.items = DefaultedList.ofSize(size(), ItemStack.EMPTY);
+        if (!deserializeLootTable(tag)) {
+            net.minecraft.inventory.Inventories.readNbt(tag, this.items);
         }
         java.util.Arrays.fill(digestProgress, 0);
-        if (tag.contains("DigestProgress", Tag.TAG_INT_ARRAY)) {
+        if (tag.contains("DigestProgress", NbtElement.INT_ARRAY_TYPE)) {
             int[] saved = tag.getIntArray("DigestProgress");
             for (int i = 0; i < CONTAINER_SIZE && i < saved.length; i++) {
                 digestProgress[i] = saved[i];
@@ -185,36 +185,36 @@ import net.minecraft.world.level.block.state.BlockState;
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag) {
-        super.saveAdditional(tag);
-        if (!trySaveLootTable(tag)) {
-            net.minecraft.world.ContainerHelper.saveAllItems(tag, this.items);
+    protected void writeNbt(NbtCompound tag) {
+        super.writeNbt(tag);
+        if (!serializeLootTable(tag)) {
+            net.minecraft.inventory.Inventories.writeNbt(tag, this.items);
         }
-        tag.put("DigestProgress", new IntArrayTag(digestProgress.clone()));
+        tag.put("DigestProgress", new NbtIntArray(digestProgress.clone()));
     }
 
     @Override
-    public void startOpen(Player player) {
-        if (!this.remove && !player.isSpectator()) {
-            this.openersCounter.incrementOpeners(player, getLevel(), getBlockPos(), getBlockState());
+    public void onOpen(PlayerEntity player) {
+        if (!this.removed && !player.isSpectator()) {
+            this.openersCounter.openContainer(player, getWorld(), getPos(), getCachedState());
         }
     }
 
     @Override
-    public void stopOpen(Player player) {
-        if (!this.remove && !player.isSpectator()) {
-            this.openersCounter.decrementOpeners(player, getLevel(), getBlockPos(), getBlockState());
+    public void onClose(PlayerEntity player) {
+        if (!this.removed && !player.isSpectator()) {
+            this.openersCounter.closeContainer(player, getWorld(), getPos(), getCachedState());
         }
     }
 
     public void recheckOpen() {
-        if (!this.remove) {
-            this.openersCounter.recheckOpeners(getLevel(), getBlockPos(), getBlockState());
+        if (!this.removed) {
+            this.openersCounter.updateViewerCount(getWorld(), getPos(), getCachedState());
         }
     }
 
     @Override
-    public boolean triggerEvent(int id, int param) {
+    public boolean onSyncedBlockEvent(int id, int param) {
         if (id == 1) {
             if (param > 0) {
                 triggerAnim(CONTROLLER_NAME, ANIM_OPEN);
@@ -223,7 +223,7 @@ import net.minecraft.world.level.block.state.BlockState;
             }
             return true;
         }
-        return super.triggerEvent(id, param);
+        return super.onSyncedBlockEvent(id, param);
     }
 
     @Override
@@ -238,8 +238,8 @@ import net.minecraft.world.level.block.state.BlockState;
         return cache;
     }
 
-    public static void serverTick(Level level, BlockPos pos, BlockState state, DigestionWebBoxBlockEntity be) {
-        if (level.isClientSide) return;
+    public static void serverTick(World level, BlockPos pos, BlockState state, DigestionWebBoxBlockEntity be) {
+        if (level.isClient) return;
         boolean changed = false;
         for (int i = 0; i < CONTAINER_SIZE; i++) {
             ItemStack stack = be.items.get(i);
@@ -248,11 +248,11 @@ import net.minecraft.world.level.block.state.BlockState;
                 continue;
             }
             Item cocoon = getSpiderFluidCocoonItem();
-            if (cocoon != null && stack.is(cocoon)) {
+            if (cocoon != null && stack.isOf(cocoon)) {
                 if (be.digestProgress[i] != 0) { be.digestProgress[i] = 0; changed = true; }
                 continue;
             }
-            boolean isRotten = stack.is(Items.ROTTEN_FLESH);
+            boolean isRotten = stack.isOf(Items.ROTTEN_FLESH);
             boolean isMeat = isMeat(stack);
             if (!isMeat && !isRotten) {
                 if (be.digestProgress[i] != 0) { be.digestProgress[i] = 0; changed = true; }
@@ -278,7 +278,7 @@ import net.minecraft.world.level.block.state.BlockState;
             }
         }
         if (changed) {
-            be.setChanged();
+            be.markDirty();
         }
     }
 }

@@ -1,9 +1,9 @@
 package ly.ssc_furniture.item;
 
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.DyeColor;
-import net.minecraft.world.item.DyeableLeatherItem;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.item.DyeableItem;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.DyeColor;
+import net.minecraft.util.Identifier;
 
 /**
  * 轻快缠布颜色映射: 把 ItemStack 的染色 int RGB 映射到最近的 vanilla DyeColor,
@@ -11,8 +11,8 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class GustClothColorHelper {
 
-    private static final ResourceLocation BASE_TEX =
-            new ResourceLocation("ssc_furniture", "textures/entity/gust_cloth_for_foot_binding.png");
+    private static final Identifier BASE_TEX =
+            new Identifier("ssc_furniture", "textures/entity/gust_cloth_for_foot_binding.png");
 
     private GustClothColorHelper() {}
 
@@ -24,7 +24,7 @@ public final class GustClothColorHelper {
         DyeColor best = DyeColor.WHITE;
         double bestDist = Double.MAX_VALUE;
         for (DyeColor c : DyeColor.values()) {
-            float[] rgbf = c.getTextureDiffuseColors();
+            float[] rgbf = c.getColorComponents();
             int cr = (int) (rgbf[0] * 255);
             int cg = (int) (rgbf[1] * 255);
             int cb = (int) (rgbf[2] * 255);
@@ -41,18 +41,18 @@ public final class GustClothColorHelper {
      * 根据 stack 染色状态返回缠布 3D 模型贴图 ResourceLocation.
      * 未染色 → 基础贴图; 已染色 → 最近 vanilla 色对应贴图.
      */
-    public static ResourceLocation getTexture(ItemStack stack) {
-        if (!(stack.getItem() instanceof DyeableLeatherItem dyeable) || !dyeable.hasCustomColor(stack)) {
+    public static Identifier getTexture(ItemStack stack) {
+        if (!(stack.getItem() instanceof DyeableItem dyeable) || !dyeable.hasColor(stack)) {
             return BASE_TEX;
         }
         DyeColor color = closestDyeColor(dyeable.getColor(stack));
-        return new ResourceLocation("ssc_furniture",
+        return new Identifier("ssc_furniture",
                 "textures/entity/gust_cloth_for_foot_binding_" + color.getName() + ".png");
     }
 
     /** predicate 值: 未染色返回 0, 已染色返回 (index+1)/17 (0..16 档). */
     public static float getModelPredicateValue(ItemStack stack) {
-        if (!(stack.getItem() instanceof DyeableLeatherItem dyeable) || !dyeable.hasCustomColor(stack)) {
+        if (!(stack.getItem() instanceof DyeableItem dyeable) || !dyeable.hasColor(stack)) {
             return 0.0F;
         }
         DyeColor color = closestDyeColor(dyeable.getColor(stack));

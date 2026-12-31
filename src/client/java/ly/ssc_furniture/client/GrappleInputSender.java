@@ -5,10 +5,10 @@ import ly.ssc_furniture.entity.GrapplingHookEntity;
 import ly.ssc_furniture.net.GrappleInputPacket;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.entity.Entity;
 
 /** 客户端: 只在钩爪 B 模式激活且 W/S 状态变化时向服务端发包. */
 public final class GrappleInputSender {
@@ -22,9 +22,9 @@ public final class GrappleInputSender {
         ClientTickEvents.END_CLIENT_TICK.register(GrappleInputSender::tick);
     }
 
-    private static void tick(Minecraft mc) {
-        LocalPlayer player = mc.player;
-        if (player == null || mc.level == null) {
+    private static void tick(MinecraftClient mc) {
+        ClientPlayerEntity player = mc.player;
+        if (player == null || mc.world == null) {
             resetIfNeeded();
             return;
         }
@@ -37,7 +37,7 @@ public final class GrappleInputSender {
         }
 
         byte state = 0;
-        float f = player.input.forwardImpulse;
+        float f = player.input.movementForward;
         if (HangState.isHanging(player)) {
             // 倒立: W 屏蔽 (防止继续钉死), S 保留 (才能放长绳退出倒立)
             if (f < -0.5F) state = -1;
@@ -64,9 +64,9 @@ public final class GrappleInputSender {
         }
     }
 
-    private static boolean hasLocalModeBHook(LocalPlayer player) {
-        if (!(player.level() instanceof ClientLevel level)) return false;
-        for (Entity e : level.entitiesForRendering()) {
+    private static boolean hasLocalModeBHook(ClientPlayerEntity player) {
+        if (!(player.getWorld() instanceof ClientWorld level)) return false;
+        for (Entity e : level.getEntities()) {
             if (e instanceof GrapplingHookEntity hook
                     && hook.isStuck()
                     && hook.isModeB()

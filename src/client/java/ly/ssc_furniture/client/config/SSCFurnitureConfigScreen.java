@@ -1,20 +1,20 @@
 package ly.ssc_furniture.client.config;
 
 import ly.ssc_furniture.client.anim.CameraRollState;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.CommonComponents;
-import net.minecraft.network.chat.Component;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.tooltip.Tooltip;
+import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.screen.ScreenTexts;
+import net.minecraft.text.Text;
 
 public class SSCFurnitureConfigScreen extends Screen {
 
     private final Screen parent;
-    private Button hangCameraButton;
-    private Button shapingHandRenderButton;
+    private ButtonWidget hangCameraButton;
+    private ButtonWidget shapingHandRenderButton;
 
     public SSCFurnitureConfigScreen(Screen parent) {
-        super(Component.translatable("ssc_furniture.config.title"));
+        super(Text.translatable("ssc_furniture.config.title"));
         this.parent = parent;
     }
 
@@ -23,56 +23,56 @@ public class SSCFurnitureConfigScreen extends Screen {
         int centerX = this.width / 2;
         int y = this.height / 2 - 40;
 
-        hangCameraButton = Button.builder(buildHangCameraLabel(), btn -> {
+        hangCameraButton = ButtonWidget.builder(buildHangCameraLabel(), btn -> {
             SSCFurnitureConfig.INSTANCE.hangCameraInverted = !SSCFurnitureConfig.INSTANCE.hangCameraInverted;
             SSCFurnitureConfig.save();
             CameraRollState.updateTargetFromHanging();
             btn.setMessage(buildHangCameraLabel());
-        }).bounds(centerX - 100, y, 200, 20).build();
-        this.addRenderableWidget(hangCameraButton);
+        }).dimensions(centerX - 100, y, 200, 20).build();
+        this.addDrawableChild(hangCameraButton);
 
-        shapingHandRenderButton = Button.builder(buildShapingHandRenderLabel(), btn -> {
+        shapingHandRenderButton = ButtonWidget.builder(buildShapingHandRenderLabel(), btn -> {
             SSCFurnitureConfig.INSTANCE.showShapingHookInExtraHand =
                     !SSCFurnitureConfig.INSTANCE.showShapingHookInExtraHand;
             SSCFurnitureConfig.save();
             btn.setMessage(buildShapingHandRenderLabel());
-        }).bounds(centerX - 100, y + 30, 200, 20)
-                .tooltip(Tooltip.create(Component.translatable("ssc_furniture.config.shaping_hand_render.tooltip")))
+        }).dimensions(centerX - 100, y + 30, 200, 20)
+                .tooltip(Tooltip.of(Text.translatable("ssc_furniture.config.shaping_hand_render.tooltip")))
                 .build();
-        this.addRenderableWidget(shapingHandRenderButton);
+        this.addDrawableChild(shapingHandRenderButton);
 
-        this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE,
-                btn -> this.minecraft.setScreen(parent))
-                .bounds(centerX - 100, y + 60, 200, 20).build());
+        this.addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE,
+                btn -> this.client.setScreen(parent))
+                .dimensions(centerX - 100, y + 60, 200, 20).build());
     }
 
-    private static Component buildHangCameraLabel() {
+    private static Text buildHangCameraLabel() {
         String stateKey = SSCFurnitureConfig.INSTANCE.hangCameraInverted
                 ? "ssc_furniture.config.hang_camera.inverted"
                 : "ssc_furniture.config.hang_camera.normal";
-        return Component.translatable("ssc_furniture.config.hang_camera.label")
-                .append(Component.literal(": "))
-                .append(Component.translatable(stateKey));
+        return Text.translatable("ssc_furniture.config.hang_camera.label")
+                .append(Text.literal(": "))
+                .append(Text.translatable(stateKey));
     }
 
-    private static Component buildShapingHandRenderLabel() {
+    private static Text buildShapingHandRenderLabel() {
         String stateKey = SSCFurnitureConfig.INSTANCE.showShapingHookInExtraHand
                 ? "ssc_furniture.config.shaping_hand_render.on"
                 : "ssc_furniture.config.shaping_hand_render.off";
-        return Component.translatable("ssc_furniture.config.shaping_hand_render.label")
-                .append(Component.literal(": "))
-                .append(Component.translatable(stateKey));
+        return Text.translatable("ssc_furniture.config.shaping_hand_render.label")
+                .append(Text.literal(": "))
+                .append(Text.translatable(stateKey));
     }
 
     @Override
-    public void render(net.minecraft.client.gui.GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    public void render(net.minecraft.client.gui.DrawContext guiGraphics, int mouseX, int mouseY, float partialTick) {
         this.renderBackground(guiGraphics);
-        guiGraphics.drawCenteredString(this.font, this.title, this.width / 2, 20, 0xFFFFFF);
+        guiGraphics.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 20, 0xFFFFFF);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
     }
 
     @Override
-    public void onClose() {
-        this.minecraft.setScreen(parent);
+    public void close() {
+        this.client.setScreen(parent);
     }
 }

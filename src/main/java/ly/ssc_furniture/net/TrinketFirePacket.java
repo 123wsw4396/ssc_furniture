@@ -5,8 +5,8 @@ import ly.ssc_furniture.SSCFurniture;
 import ly.ssc_furniture.compat.TrinketsCompat;
 import ly.ssc_furniture.server.HookController;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.PacketByteBuf;
+import net.minecraft.util.Identifier;
 
 /**
  * C2S: 客户端在按下 SSC 主/备能力键 且 装备了塑形发射器 时, 通知服务端发射.
@@ -14,12 +14,12 @@ import net.minecraft.resources.ResourceLocation;
  */
 public final class TrinketFirePacket {
 
-    public static final ResourceLocation ID = new ResourceLocation(SSCFurniture.MOD_ID, "trinket_fire");
+    public static final Identifier ID = new Identifier(SSCFurniture.MOD_ID, "trinket_fire");
 
     private TrinketFirePacket() {}
 
-    public static FriendlyByteBuf create(boolean modeB) {
-        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+    public static PacketByteBuf create(boolean modeB) {
+        PacketByteBuf buf = new PacketByteBuf(Unpooled.buffer());
         buf.writeBoolean(modeB);
         return buf;
     }

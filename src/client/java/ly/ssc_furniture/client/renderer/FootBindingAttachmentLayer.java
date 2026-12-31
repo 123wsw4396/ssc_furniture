@@ -1,7 +1,5 @@
 package ly.ssc_furniture.client.renderer;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import ly.ssc_furniture.SSCFurniture;
 import ly.ssc_furniture.compat.FormAdjustment;
 import ly.ssc_furniture.compat.FormOffsetRegistry;
@@ -14,16 +12,18 @@ import software.bernie.geckolib.cache.object.GeoCube;
 import software.bernie.geckolib.cache.object.GeoQuad;
 import software.bernie.geckolib.cache.object.GeoVertex;
 import software.bernie.geckolib.util.RenderUtils;
-import net.minecraft.client.model.PlayerModel;
-import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.entity.RenderLayerParent;
-import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
+import net.minecraft.client.render.OverlayTexture;
+import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.entity.feature.FeatureRenderer;
+import net.minecraft.client.render.entity.feature.FeatureRendererContext;
+import net.minecraft.client.render.entity.model.PlayerEntityModel;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.Identifier;
 import net.onixary.shapeShifterCurseFabric.render.form_render.FormModel;
 import net.onixary.shapeShifterCurseFabric.render.form_render.FormRenderer;
 import net.onixary.shapeShifterCurseFabric.render.form_render.FormRenderUtils;
@@ -43,24 +43,24 @@ import java.util.List;
  * vanilla Steve 鍔ㄧ敾閿氱偣, 鑰?瑙嗚涓婄殑宸﹀悗鑵?瀹為檯鏄寕鍦?bipedRightLeg 涓嬬殑 LeftLeg 閾? * (瑙?snow_fox_leg_reference.geo.json).
  */
 public class FootBindingAttachmentLayer
-        extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
+        extends FeatureRenderer<AbstractClientPlayerEntity, PlayerEntityModel<AbstractClientPlayerEntity>> {
 
-    private static final ResourceLocation GEO_L =
-            new ResourceLocation("ssc_furniture", "geo/entity/gust_cloth_for_foot_binding_l.geo.json");
-    private static final ResourceLocation GEO_R =
-            new ResourceLocation("ssc_furniture", "geo/entity/gust_cloth_for_foot_binding_r.geo.json");
+    private static final Identifier GEO_L =
+            new Identifier("ssc_furniture", "geo/entity/gust_cloth_for_foot_binding_l.geo.json");
+    private static final Identifier GEO_R =
+            new Identifier("ssc_furniture", "geo/entity/gust_cloth_for_foot_binding_r.geo.json");
 
-    public FootBindingAttachmentLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
+    public FootBindingAttachmentLayer(FeatureRendererContext<AbstractClientPlayerEntity, PlayerEntityModel<AbstractClientPlayerEntity>> parent) {
         super(parent);
     }
 
     @Override
-    public void render(PoseStack poseStack, MultiBufferSource bufferSource, int packedLight,
-                       AbstractClientPlayer player, float limbSwing, float limbSwingAmount,
+    public void render(MatrixStack poseStack, VertexConsumerProvider bufferSource, int packedLight,
+                       AbstractClientPlayerEntity player, float limbSwing, float limbSwingAmount,
                        float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
 
-        ItemStack boots = player.getItemBySlot(EquipmentSlot.FEET);
-        if (!boots.is(ModItems.GUST_CLOTH_FOR_FOOT_BINDING)) return;
+        ItemStack boots = player.getEquippedStack(EquipmentSlot.FEET);
+        if (!boots.isOf(ModItems.GUST_CLOTH_FOR_FOOT_BINDING)) return;
 
         if (!SSCFurniture.isGustClothActive(player)) return;
 
@@ -75,9 +75,9 @@ public class FootBindingAttachmentLayer
                 GeoBone leftLegBone = findFormBone(player, "bipedLeftLeg");
         Matrix4f rightPad2Static = SnowFoxLegBoneCache.getRightPad2Matrix();
 
-        ResourceLocation tex = GustClothColorHelper.getTexture(boots);
-        VertexConsumer buffer = bufferSource.getBuffer(RenderType.entityCutoutNoCull(tex));
-        int packedOverlay = OverlayTexture.NO_OVERLAY;
+        Identifier tex = GustClothColorHelper.getTexture(boots);
+        VertexConsumer buffer = bufferSource.getBuffer(RenderLayer.getEntityCutoutNoCull(tex));
+        int packedOverlay = OverlayTexture.DEFAULT_UV;
 
         // 鎸夊舰鎬佸井璋?(translate + scale). 璧?FormOffsetRegistry, 鏀寔 instanceof 闅愬紡鍏变韩 + 鏁版嵁鍖呮墿灞?
         FormAdjustment adj = FormOffsetRegistry.resolveAdjustment(FormOffsetRegistry.EQ_GUST_CLOTH, player);
@@ -90,24 +90,24 @@ public class FootBindingAttachmentLayer
         }
     }
 
-    private static void renderAttached(PoseStack poseStack, GeoBone rootBiped, Matrix4f staticChain,
+    private static void renderAttached(MatrixStack poseStack, GeoBone rootBiped, Matrix4f staticChain,
                                        BakedGeoModel model, VertexConsumer buffer,
                                        int packedLight, int packedOverlay, FormAdjustment adj) {
-        poseStack.pushPose();
+        poseStack.push();
 
         // SSC form 鏍囧噯鍙樻崲 (鍙傝€?GrapplingHookAttachmentLayer):
-        poseStack.mulPose(new org.joml.Quaternionf().rotationX((float) Math.PI));
+        poseStack.multiply(new org.joml.Quaternionf().rotationX((float) Math.PI));
         poseStack.translate(0.0F, -1.51F, 0.0F);
         poseStack.translate(-0.5F, -0.5F, -0.5F);
         poseStack.translate(0.5F, 0.51F, 0.5F);
 
         // 1. 杩涘叆 SSC 鍔ㄦ€佺殑 bipedRightLeg / bipedLeftLeg 楠ㄩ绌洪棿 (鍚?vanilla 璧拌矾鎽嗗姩)
         Matrix4f bipedMatrix = rootBiped.getModelSpaceMatrix();
-        poseStack.mulPoseMatrix(new Matrix4f(bipedMatrix));
+        poseStack.multiplyPositionMatrix(new Matrix4f(bipedMatrix));
         RenderUtils.prepMatrixForBone(poseStack, rootBiped);
 
         // 2. 搴旂敤鍙傝€冮鏋剁殑闈欐€佸瓙閾剧煩闃?(biped 灞€閮ㄧ┖闂?鈫?LeftPad2/RightPad2 灞€閮ㄧ┖闂?
-        poseStack.mulPoseMatrix(new Matrix4f(staticChain));
+        poseStack.multiplyPositionMatrix(new Matrix4f(staticChain));
 
         // 3. 褰㈡€佺浉鍏冲井璋?(translate + scale)
         if (adj != null && adj.hasTranslation()) {
@@ -123,11 +123,11 @@ public class FootBindingAttachmentLayer
             renderBone(poseStack, bone, buffer, packedLight, packedOverlay);
         }
 
-        poseStack.popPose();
+        poseStack.pop();
     }
 
     /** 鍦ㄧ帺瀹舵墍鏈?FormRenderer 閲屾壘鎸囧畾鍚嶅瓧鐨勯楠? 骞朵繚璇?tracking matrices 宸插紑. */
-    private static GeoBone findFormBone(AbstractClientPlayer player, String name) {
+    private static GeoBone findFormBone(AbstractClientPlayerEntity player, String name) {
         try {
             List<FormRenderer> renderers = FormRenderUtils.getPlayerAllFormRenderer(player);
             if (renderers == null) return null;
@@ -146,19 +146,19 @@ public class FootBindingAttachmentLayer
         return null;
     }
 
-    private static void renderBone(PoseStack poseStack, GeoBone bone, VertexConsumer buffer,
+    private static void renderBone(MatrixStack poseStack, GeoBone bone, VertexConsumer buffer,
                                    int packedLight, int packedOverlay) {
-        poseStack.pushPose();
+        poseStack.push();
         RenderUtils.prepMatrixForBone(poseStack, bone);
 
         if (!bone.isHidden()) {
             for (GeoCube cube : bone.getCubes()) {
-                poseStack.pushPose();
+                poseStack.push();
                 RenderUtils.translateToPivotPoint(poseStack, cube);
                 RenderUtils.rotateMatrixAroundCube(poseStack, cube);
                 RenderUtils.translateAwayFromPivotPoint(poseStack, cube);
-                Matrix3f normalMat = new Matrix3f(poseStack.last().normal());
-                Matrix4f poseMat = new Matrix4f(poseStack.last().pose());
+                Matrix3f normalMat = new Matrix3f(poseStack.peek().getNormalMatrix());
+                Matrix4f poseMat = new Matrix4f(poseStack.peek().getPositionMatrix());
 
                 for (GeoQuad quad : cube.quads()) {
                     if (quad == null) continue;
@@ -169,14 +169,14 @@ public class FootBindingAttachmentLayer
                         Vector4f transformed = poseMat.transform(new Vector4f(p.x(), p.y(), p.z(), 1.0F));
                         buffer.vertex(transformed.x(), transformed.y(), transformed.z())
                                 .color(1.0F, 1.0F, 1.0F, 1.0F)
-                                .uv(vertex.texU(), vertex.texV())
-                                .overlayCoords(packedOverlay)
-                                .uv2(packedLight)
+                                .texture(vertex.texU(), vertex.texV())
+                                .overlay(packedOverlay)
+                                .light(packedLight)
                                 .normal(n.x(), n.y(), n.z())
-                                .endVertex();
+                                .next();
                     }
                 }
-                poseStack.popPose();
+                poseStack.pop();
             }
         }
         if (!bone.isHidingChildren()) {
@@ -184,6 +184,6 @@ public class FootBindingAttachmentLayer
                 renderBone(poseStack, child, buffer, packedLight, packedOverlay);
             }
         }
-        poseStack.popPose();
+        poseStack.pop();
     }
 }

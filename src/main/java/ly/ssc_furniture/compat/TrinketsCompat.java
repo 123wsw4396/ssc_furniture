@@ -2,9 +2,9 @@ package ly.ssc_furniture.compat;
 
 import ly.ssc_furniture.item.ModItems;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 import net.onixary.shapeShifterCurseFabric.util.Accessory.AccessoryUtils;
 
 import java.util.Optional;
@@ -27,12 +27,12 @@ public final class TrinketsCompat {
     }
 
     /** 玩家饰品栏里是否装备了塑形发射器. */
-    public static boolean hasShapingHook(Player player) {
+    public static boolean hasShapingHook(PlayerEntity player) {
         return !findShapingHook(player).isEmpty();
     }
 
     /** 返回饰品栏里装备的塑形发射器; 无则 ItemStack.EMPTY. */
-    public static ItemStack findShapingHook(Player player) {
+    public static ItemStack findShapingHook(PlayerEntity player) {
         if (player == null) return ItemStack.EMPTY;
 
         // SSC 自带 accessories 系统 (trinkets/curios 之一), 与 SpiderTPEHRHideMixin 同路径.

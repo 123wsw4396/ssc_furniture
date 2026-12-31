@@ -2,7 +2,7 @@ package ly.ssc_furniture.client.mixin;
 
 import ly.ssc_furniture.client.config.SSCFurnitureConfig;
 import ly.ssc_furniture.compat.TrinketsCompat;
-import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.onixary.shapeShifterCurseFabric.render.tech.SpiderTPEHR;
 import net.onixary.shapeShifterCurseFabric.util.Accessory.AccessoryUtils;
 import org.spongepowered.asm.mixin.Mixin;
@@ -20,17 +20,17 @@ public class SpiderTPEHRHideMixin {
 
     @Inject(method = "render", at = @At("HEAD"), cancellable = true, remap = false)
     private void ssc_furniture$hideShapingHook(
-            net.minecraft.client.renderer.ItemInHandRenderer heldItemRenderer,
-            com.mojang.blaze3d.vertex.PoseStack matrices,
-            net.minecraft.client.renderer.MultiBufferSource vertexConsumers,
+            net.minecraft.client.render.item.HeldItemRenderer heldItemRenderer,
+            net.minecraft.client.util.math.MatrixStack matrices,
+            net.minecraft.client.render.VertexConsumerProvider vertexConsumers,
             int light,
-            AbstractClientPlayer player,
+            AbstractClientPlayerEntity player,
             float limbAngle, float limbDistance, float tickDelta,
             float animationProgress, float headYaw, float headPitch,
             CallbackInfo ci) {
         if (SSCFurnitureConfig.INSTANCE.showShapingHookInExtraHand) return;
         try {
-            net.minecraft.world.item.ItemStack stack = AccessoryUtils.getEntitySlot(
+            net.minecraft.item.ItemStack stack = AccessoryUtils.getEntitySlot(
                     player, "auto", "hand", "extra_hand", 0);
             if (stack != null && !stack.isEmpty() && TrinketsCompat.isShapingHook(stack.getItem())) {
                 ci.cancel();

@@ -1,34 +1,32 @@
 package ly.ssc_furniture.client.render.bathtub;
 
 import java.util.Optional;
-
-import com.mojang.blaze3d.vertex.PoseStack;
-
 import ly.ssc_furniture.block.BathtubBedBlock;
 import ly.ssc_furniture.block.WaterbedBlock;
 import software.bernie.geckolib.renderer.GeoObjectRenderer;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
-import net.minecraft.client.Camera;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.block.BedBlock;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BedPart;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.block.BedBlock;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.enums.BedPart;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
+import net.minecraft.client.render.Camera;
+import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.WorldRenderer;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
 
 public class BathtubSleepAxolotl2HumanRenderer {
 
-    private static final ResourceLocation SSC_BASE_SKIN =
-            new ResourceLocation("shape-shifter-curse",
+    private static final Identifier SSC_BASE_SKIN =
+            new Identifier("shape-shifter-curse",
                     "textures/entity/base_player/ssc_base_skin.png");
 
     private static GeoObjectRenderer<BathtubSleepAxolotl2HumanAnimatable> renderer;
@@ -44,11 +42,11 @@ public class BathtubSleepAxolotl2HumanRenderer {
         return renderer;
     }
 
-    private static ResourceLocation getSkinTextureFor(Player player) {
+    private static Identifier getSkinTextureFor(PlayerEntity player) {
         if (FormCheck.shouldKeepOriginalSkin(player)) {
-            if (player instanceof AbstractClientPlayer acp) {
+            if (player instanceof AbstractClientPlayerEntity acp) {
                 try {
-                    return acp.getSkinTextureLocation();
+                    return acp.getSkinTexture();
                 } catch (Throwable t) {
                     // fall through
                 }
@@ -58,58 +56,58 @@ public class BathtubSleepAxolotl2HumanRenderer {
     }
 
     private static void onRender(WorldRenderContext ctx) {
-        Minecraft mc = Minecraft.getInstance();
-        ClientLevel level = mc.level;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        ClientWorld level = mc.world;
         if (level == null) return;
 
         Camera cam = ctx.camera();
-        Vec3 camPos = cam.getPosition();
-        PoseStack poseStack = ctx.matrixStack();
-        MultiBufferSource.BufferSource bufferSource = mc.renderBuffers().bufferSource();
+        Vec3d camPos = cam.getPos();
+        MatrixStack poseStack = ctx.matrixStack();
+        VertexConsumerProvider.Immediate bufferSource = mc.getBufferBuilders().getEntityVertexConsumers();
 
-        for (Player p : level.players()) {
+        for (PlayerEntity p : level.getPlayers()) {
             if (!p.isSleeping()) continue;
             if (!FormCheck.isAxolotl2SleepPoseEnabled(p)) continue;
-            Optional<BlockPos> sleepPosOpt = p.getSleepingPos();
+            Optional<BlockPos> sleepPosOpt = p.getSleepingPosition();
             if (sleepPosOpt.isEmpty()) continue;
             BlockPos sleepPos = sleepPosOpt.get();
             BlockState bs = level.getBlockState(sleepPos);
             if (!(bs.getBlock() instanceof BathtubBedBlock) && !(bs.getBlock() instanceof WaterbedBlock)) continue;
 
-            Direction facing = bs.getValue(BedBlock.FACING);
+            Direction facing = bs.get(BedBlock.FACING);
             BlockPos footPos;
-            if (bs.getValue(BedBlock.PART) == BedPart.FOOT) {
+            if (bs.get(BedBlock.PART) == BedPart.FOOT) {
                 footPos = sleepPos;
             } else {
-                footPos = sleepPos.relative(facing.getOpposite());
+                footPos = sleepPos.offset(facing.getOpposite());
             }
             BlockState footState = level.getBlockState(footPos);
             if (!(footState.getBlock() instanceof BathtubBedBlock) && !(footState.getBlock() instanceof WaterbedBlock)) continue;
-            if (footState.getValue(BedBlock.PART) != BedPart.FOOT) continue;
+            if (footState.get(BedBlock.PART) != BedPart.FOOT) continue;
 
             Direction headDir = facing;
-            Direction leftDir = facing.getCounterClockWise();
-            double worldDx = headDir.getStepX() * 2 + leftDir.getStepX();
-            double worldDz = headDir.getStepZ() * 2 + leftDir.getStepZ();
+            Direction leftDir = facing.rotateYCounterclockwise();
+            double worldDx = headDir.getOffsetX() * 2 + leftDir.getOffsetX();
+            double worldDz = headDir.getOffsetZ() * 2 + leftDir.getOffsetZ();
 
             double bx = (footPos.getX() + 0.5 + worldDx) - camPos.x;
             double by = footPos.getY() - camPos.y - 0.51;
             double bz = (footPos.getZ() + 0.5 + worldDz) - camPos.z;
 
-            poseStack.pushPose();
+            poseStack.push();
             poseStack.translate(bx, by, bz);
-            poseStack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-facing.toYRot() + 180.0f));
+            poseStack.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_Y.rotationDegrees(-facing.asRotation() + 180.0f));
             poseStack.translate(0.5, 0.0, 0.5);
 
-            int light = LevelRenderer.getLightColor(level, footPos);
+            int light = WorldRenderer.getLightmapCoordinates(level, footPos);
 
-            ResourceLocation tex = getSkinTextureFor(p);
-            RenderType rt = RenderType.entityCutoutNoCull(tex);
+            Identifier tex = getSkinTextureFor(p);
+            RenderLayer rt = RenderLayer.getEntityCutoutNoCull(tex);
             getRenderer().render(poseStack, BathtubSleepAxolotl2HumanAnimatable.INSTANCE, bufferSource, rt, null, light);
 
-            poseStack.popPose();
+            poseStack.pop();
         }
 
-        bufferSource.endBatch();
+        bufferSource.draw();
     }
 }

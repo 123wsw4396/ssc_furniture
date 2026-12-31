@@ -1,9 +1,8 @@
 package ly.ssc_furniture.client.renderer;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import ly.ssc_furniture.SSCFurniture;
 import ly.ssc_furniture.item.ModItems;
+import ly.ssc_furniture.compat.SscFormRecognition;
 import software.bernie.geckolib.cache.GeckoLibCache;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.cache.object.GeoBone;
@@ -11,18 +10,20 @@ import software.bernie.geckolib.cache.object.GeoCube;
 import software.bernie.geckolib.cache.object.GeoQuad;
 import software.bernie.geckolib.cache.object.GeoVertex;
 import software.bernie.geckolib.util.RenderUtils;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.PlayerModel;
-import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.entity.RenderLayerParent;
-import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
+import net.minecraft.client.render.OverlayTexture;
+import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.entity.feature.FeatureRenderer;
+import net.minecraft.client.render.entity.feature.FeatureRendererContext;
+import net.minecraft.client.render.entity.model.PlayerEntityModel;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.Vec3d;
 import net.onixary.shapeShifterCurseFabric.render.form_render.FormModel;
 import net.onixary.shapeShifterCurseFabric.render.form_render.FormRenderer;
 import net.onixary.shapeShifterCurseFabric.render.form_render.FormRenderUtils;
@@ -36,30 +37,30 @@ import org.slf4j.LoggerFactory;
 import java.util.List;
 
 public class GrapplingHookAttachmentLayer
-        extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
+        extends FeatureRenderer<AbstractClientPlayerEntity, PlayerEntityModel<AbstractClientPlayerEntity>> {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("ssc_furniture/HookLayer");
     private static long lastLogTick = 0L;
     private static long tickCounter = 0L;
 
-    private static final ResourceLocation GEO_ID_TIER0 =
-            new ResourceLocation("ssc_furniture", "geo/entity/spider_claw_tier0.geo.json");
-    private static final ResourceLocation GEO_ID_TIER2 =
-            new ResourceLocation("ssc_furniture", "geo/entity/spider_claw_tier2.geo.json");
-    private static final ResourceLocation GEO_ID_TIER3 =
-            new ResourceLocation("ssc_furniture", "geo/entity/spider_claw_tier3.geo.json");
-    private static final ResourceLocation TEX_IRON =
-            new ResourceLocation("ssc_furniture", "textures/entity/spider_claw_iron.png");
-    private static final ResourceLocation TEX_DIAMOND =
-            new ResourceLocation("ssc_furniture", "textures/entity/spider_claw_diamond.png");
+    private static final Identifier GEO_ID_TIER0 =
+            new Identifier("ssc_furniture", "geo/entity/spider_claw_tier0.geo.json");
+    private static final Identifier GEO_ID_TIER2 =
+            new Identifier("ssc_furniture", "geo/entity/spider_claw_tier2.geo.json");
+    private static final Identifier GEO_ID_TIER3 =
+            new Identifier("ssc_furniture", "geo/entity/spider_claw_tier3.geo.json");
+    private static final Identifier TEX_IRON =
+            new Identifier("ssc_furniture", "textures/entity/spider_claw_iron.png");
+    private static final Identifier TEX_DIAMOND =
+            new Identifier("ssc_furniture", "textures/entity/spider_claw_diamond.png");
 
-    public GrapplingHookAttachmentLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
+    public GrapplingHookAttachmentLayer(FeatureRendererContext<AbstractClientPlayerEntity, PlayerEntityModel<AbstractClientPlayerEntity>> parent) {
         super(parent);
     }
 
     @Override
-    public void render(PoseStack poseStack, MultiBufferSource bufferSource, int packedLight,
-                       AbstractClientPlayer player, float limbSwing, float limbSwingAmount,
+    public void render(MatrixStack poseStack, VertexConsumerProvider bufferSource, int packedLight,
+                       AbstractClientPlayerEntity player, float limbSwing, float limbSwingAmount,
                        float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
 
         tickCounter++;
@@ -68,11 +69,11 @@ public class GrapplingHookAttachmentLayer
         ItemStack found = findGrapplingHook(player);
         if (found == null) return;
 
-        SSCFurniture.SpiderFormInfo info = SSCFurniture.getSpiderFormInfo(player);
+        SscFormRecognition.SpiderFormInfo info = SscFormRecognition.getSpiderFormInfo(player);
         if (info == null) return;
 
         // tier 0 鐢?tier0 妯″瀷, tier 2 鐢?tier2, tier 3 鐢?tier3, tier 1 涓嶅姞杞?
-                ResourceLocation geoId;
+                Identifier geoId;
         switch (info.tier) {
             case 0 -> geoId = GEO_ID_TIER0;
             case 2 -> geoId = GEO_ID_TIER2;
@@ -91,16 +92,16 @@ public class GrapplingHookAttachmentLayer
 
         GeoBone tailBone = findSpiderTailBone(player);
 
-        ResourceLocation tex = (found.is(ModItems.DIAMOND_GRAPPLING_HOOK)
-                || found.is(ModItems.SHAPING_GRAPPLING_HOOK_DIAMOND)) ? TEX_DIAMOND : TEX_IRON;
-        RenderType renderType = RenderType.entityCutoutNoCull(tex);
+        Identifier tex = (found.isOf(ModItems.DIAMOND_GRAPPLING_HOOK)
+                || found.isOf(ModItems.SHAPING_GRAPPLING_HOOK_DIAMOND)) ? TEX_DIAMOND : TEX_IRON;
+        RenderLayer renderType = RenderLayer.getEntityCutoutNoCull(tex);
         VertexConsumer buffer = bufferSource.getBuffer(renderType);
 
-        poseStack.pushPose();
+        poseStack.push();
 
         // SSC 涓?mod 鏍囧噯鍙樻崲 (鍙傝€?FormRenderFeature.render + GeoObjectRenderer.preRender):
         // 1. 缁?X 杞寸炕杞?180掳 (BlockBench Y-up 鍒?vanilla Y-down)
-        poseStack.mulPose(new org.joml.Quaternionf().rotationX((float) Math.PI));
+        poseStack.multiply(new org.joml.Quaternionf().rotationX((float) Math.PI));
         // 2. FormRenderFeature 鐨勫钩绉?
                 poseStack.translate(0.0F, -1.51F, 0.0F);
         poseStack.translate(-0.5F, -0.5F, -0.5F);
@@ -111,7 +112,7 @@ public class GrapplingHookAttachmentLayer
             // 鏂规 B: 璺?tail_0 楠ㄩ鍚屾 (鍖呭惈 body 鏃嬭浆 + 灏惧反鎽嗗姩 + 韫蹭笅)
             // modelSpaceMatrix = "bipedBody 鍙樻崲鍚? tail_0 pivot 涔嬪墠"鐨勭┖闂?
                         Matrix4f tailMatrix = tailBone.getModelSpaceMatrix();
-            poseStack.mulPoseMatrix(new Matrix4f(tailMatrix));
+            poseStack.multiplyPositionMatrix(new Matrix4f(tailMatrix));
             // 鎵嬪姩搴旂敤 tail_0 鑷繁鐨?pivot + rot (璧拌矾 sway + drag + 鐜╁鏃嬭浆 drag)
             RenderUtils.prepMatrixForBone(poseStack, tailBone);
 
@@ -144,17 +145,17 @@ public class GrapplingHookAttachmentLayer
             poseStack.translate(0.5F, yOffset + extraUp, -backOffset + 0.5F + extraForward);
         }
 
-        int packedOverlay = OverlayTexture.NO_OVERLAY;
+        int packedOverlay = OverlayTexture.DEFAULT_UV;
         boolean captureAnchor = info.tier == 0 || info.tier == 2 || info.tier == 3;
         for (GeoBone bone : model.topLevelBones()) {
             renderBone(poseStack, bone, buffer, packedLight, packedOverlay, captureAnchor, player);
         }
 
-        poseStack.popPose();
+        poseStack.pop();
     }
 
     /** 鎷垮埌鐜╁褰撳墠 spider FormModel 鐨?tail_0 楠ㄩ, 骞朵繚璇佸叾 tracking matrices 宸插紑鍚? */
-    private static GeoBone findSpiderTailBone(AbstractClientPlayer player) {
+    private static GeoBone findSpiderTailBone(AbstractClientPlayerEntity player) {
         try {
             List<FormRenderer> renderers = FormRenderUtils.getPlayerAllFormRenderer(player);
             if (renderers == null) return null;
@@ -173,10 +174,10 @@ public class GrapplingHookAttachmentLayer
         return null;
     }
 
-    private static ItemStack findGrapplingHook(AbstractClientPlayer player) {
-        ItemStack main = player.getMainHandItem();
+    private static ItemStack findGrapplingHook(AbstractClientPlayerEntity player) {
+        ItemStack main = player.getMainHandStack();
         if (isGrapplingHook(main.getItem())) return main;
-        ItemStack off = player.getOffhandItem();
+        ItemStack off = player.getOffHandStack();
         if (isGrapplingHook(off.getItem())) return off;
         ItemStack trinket = ly.ssc_furniture.compat.TrinketsCompat.findShapingHook(player);
         if (!trinket.isEmpty()) return trinket;
@@ -190,22 +191,22 @@ public class GrapplingHookAttachmentLayer
                 || item == ModItems.SHAPING_GRAPPLING_HOOK_DIAMOND;
     }
 
-    private static void renderBone(PoseStack poseStack, GeoBone bone, VertexConsumer buffer,
+    private static void renderBone(MatrixStack poseStack, GeoBone bone, VertexConsumer buffer,
                                    int packedLight, int packedOverlay,
-                                   boolean captureAnchor, AbstractClientPlayer player) {
-        poseStack.pushPose();
+                                   boolean captureAnchor, AbstractClientPlayerEntity player) {
+        poseStack.push();
         RenderUtils.prepMatrixForBone(poseStack, bone);
 
         boolean isMain = captureAnchor && "main".equals(bone.getName());
 
         if (!bone.isHidden()) {
             for (GeoCube cube : bone.getCubes()) {
-                poseStack.pushPose();
+                poseStack.push();
                 RenderUtils.translateToPivotPoint(poseStack, cube);
                 RenderUtils.rotateMatrixAroundCube(poseStack, cube);
                 RenderUtils.translateAwayFromPivotPoint(poseStack, cube);
-                Matrix3f normalMat = new Matrix3f(poseStack.last().normal());
-                Matrix4f poseMat = new Matrix4f(poseStack.last().pose());
+                Matrix3f normalMat = new Matrix3f(poseStack.peek().getNormalMatrix());
+                Matrix4f poseMat = new Matrix4f(poseStack.peek().getPositionMatrix());
 
                 // 閫夐」 2: main bone 鐨勭涓€涓?cube 鐨勭涓€涓?vertex 涓栫晫鍧愭爣 鈫?anchor
                 if (isMain && cube.quads().length > 0) {
@@ -213,15 +214,15 @@ public class GrapplingHookAttachmentLayer
                     if (firstQuad != null && firstQuad.vertices().length > 0) {
                         Vector3f p = firstQuad.vertices()[0].position();
                         Vector4f viewSpace = poseMat.transform(new Vector4f(p.x(), p.y(), p.z(), 1.0F));
-                        net.minecraft.client.Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+                        net.minecraft.client.render.Camera camera = MinecraftClient.getInstance().gameRenderer.getCamera();
                         Matrix4f viewRotInv = new Matrix4f()
-                                .rotateX(camera.getXRot() * ((float) Math.PI / 180F))
-                                .rotateY((camera.getYRot() + 180.0F) * ((float) Math.PI / 180F))
+                                .rotateX(camera.getPitch() * ((float) Math.PI / 180F))
+                                .rotateY((camera.getYaw() + 180.0F) * ((float) Math.PI / 180F))
                                 .invert();
                         Vector4f worldOffset = viewRotInv.transform(new Vector4f(viewSpace.x(), viewSpace.y(), viewSpace.z(), 1.0F));
-                        Vec3 cam = camera.getPosition();
-                        SpiderClawAnchor.set(player.getUUID(),
-                                new Vec3(cam.x + worldOffset.x(), cam.y + worldOffset.y(), cam.z + worldOffset.z()));
+                        Vec3d cam = camera.getPos();
+                        SpiderClawAnchor.set(player.getUuid(),
+                                new Vec3d(cam.x + worldOffset.x(), cam.y + worldOffset.y(), cam.z + worldOffset.z()));
                     }
                 }
 
@@ -234,14 +235,14 @@ public class GrapplingHookAttachmentLayer
                         Vector4f transformed = poseMat.transform(new Vector4f(p.x(), p.y(), p.z(), 1.0F));
                         buffer.vertex(transformed.x(), transformed.y(), transformed.z())
                                 .color(1.0F, 1.0F, 1.0F, 1.0F)
-                                .uv(vertex.texU(), vertex.texV())
-                                .overlayCoords(packedOverlay)
-                                .uv2(packedLight)
+                                .texture(vertex.texU(), vertex.texV())
+                                .overlay(packedOverlay)
+                                .light(packedLight)
                                 .normal(n.x(), n.y(), n.z())
-                                .endVertex();
+                                .next();
                     }
                 }
-                poseStack.popPose();
+                poseStack.pop();
             }
         }
         if (!bone.isHidingChildren()) {
@@ -249,6 +250,6 @@ public class GrapplingHookAttachmentLayer
                 renderBone(poseStack, child, buffer, packedLight, packedOverlay, captureAnchor, player);
             }
         }
-        poseStack.popPose();
+        poseStack.pop();
     }
 }

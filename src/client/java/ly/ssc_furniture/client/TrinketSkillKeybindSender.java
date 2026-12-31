@@ -4,9 +4,9 @@ import ly.ssc_furniture.compat.TrinketsCompat;
 import ly.ssc_furniture.net.TrinketFirePacket;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.KeyMapping;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.option.KeyBinding;
 import net.onixary.shapeShifterCurseFabric.client.ShapeShifterCurseFabricClient;
 
 /**
@@ -27,22 +27,22 @@ public final class TrinketSkillKeybindSender {
         ClientTickEvents.END_CLIENT_TICK.register(TrinketSkillKeybindSender::tick);
     }
 
-    private static void tick(Minecraft mc) {
-        LocalPlayer player = mc.player;
-        if (player == null || mc.level == null) return;
+    private static void tick(MinecraftClient mc) {
+        ClientPlayerEntity player = mc.player;
+        if (player == null || mc.world == null) return;
 
         if (!TrinketsCompat.hasShapingHook(player)) return;
 
-        KeyMapping kb1 = ShapeShifterCurseFabricClient.useActiveSkill1PowerKeybind;
-        KeyMapping kb2 = ShapeShifterCurseFabricClient.useActiveSkill2PowerKeybind;
+        KeyBinding kb1 = ShapeShifterCurseFabricClient.useActiveSkill1PowerKeybind;
+        KeyBinding kb2 = ShapeShifterCurseFabricClient.useActiveSkill2PowerKeybind;
         if (kb1 == null && kb2 == null) return;
 
         if (!ClientPlayNetworking.canSend(TrinketFirePacket.ID)) return;
 
-        if (kb1 != null && kb1.isDown()) {
+        if (kb1 != null && kb1.isPressed()) {
             ClientPlayNetworking.send(TrinketFirePacket.ID, TrinketFirePacket.create(false));
         }
-        if (kb2 != null && kb2.isDown()) {
+        if (kb2 != null && kb2.isPressed()) {
             ClientPlayNetworking.send(TrinketFirePacket.ID, TrinketFirePacket.create(true));
         }
     }

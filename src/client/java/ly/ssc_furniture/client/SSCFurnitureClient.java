@@ -24,11 +24,11 @@ import net.fabricmc.fabric.api.client.rendering.v1.ArmorRenderer;
 import net.fabricmc.fabric.api.client.rendering.v1.BuiltinItemRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
-import net.minecraft.client.gui.screens.MenuScreens;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
-import net.minecraft.client.renderer.entity.player.PlayerRenderer;
-import net.minecraft.client.renderer.item.ItemProperties;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.gui.screen.ingame.HandledScreens;
+import net.minecraft.client.item.ModelPredicateProviderRegistry;
+import net.minecraft.client.render.block.entity.BlockEntityRendererFactories;
+import net.minecraft.client.render.entity.PlayerEntityRenderer;
+import net.minecraft.util.Identifier;
 import net.onixary.shapeShifterCurseFabric.player_animation.v3.AnimRegistry;
 import net.onixary.shapeShifterCurseFabric.player_animation.v3.AnimUtils;
 
@@ -38,11 +38,11 @@ public class SSCFurnitureClient implements ClientModInitializer {
 		SSCFurnitureConfig.load();
 		EntityRendererRegistry.register(ModEntities.GRAPPLING_HOOK, GrapplingHookRenderer::new);
 		EntityRendererRegistry.register(ModEntities.SEAT, NoopEntityRenderer::new);
-		BlockEntityRenderers.register(ModBlocks.DIGESTION_WEB_BOX_BE, DigestionWebBoxRenderer::new);
+		BlockEntityRendererFactories.register(ModBlocks.DIGESTION_WEB_BOX_BE, DigestionWebBoxRenderer::new);
 		BuiltinItemRendererRegistry.INSTANCE.register(
 				ModBlocks.DIGESTION_WEB_BOX.asItem(),
 				new DigestionWebBoxItemRenderer());
-		MenuScreens.register(ModMenus.DIGESTION_WEB_BOX, DigestionWebBoxScreen::new);
+		HandledScreens.register(ModMenus.DIGESTION_WEB_BOX, DigestionWebBoxScreen::new);
 
 		AnimRegistry.registerPowerDefaultAnim(
 				HangAnimation.ANIM_ID,
@@ -68,7 +68,7 @@ public class SSCFurnitureClient implements ClientModInitializer {
 		BathtubSleepAxolotl2HumanRenderer.register();
 
 		LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, helper, ctx) -> {
-			if (entityRenderer instanceof PlayerRenderer playerRenderer) {
+			if (entityRenderer instanceof PlayerEntityRenderer playerRenderer) {
 				helper.register(new GrapplingHookAttachmentLayer(playerRenderer));
 				helper.register(new FootBindingAttachmentLayer(playerRenderer));
 			}
@@ -81,9 +81,9 @@ public class SSCFurnitureClient implements ClientModInitializer {
 				ModItems.GUST_CLOTH_FOR_FOOT_BINDING);
 
 		// 物品栏图标按 NBT 染色切换 model. predicate "dye_color": 未染色 0.0, 已染色 (colorId+1)/17.
-		ItemProperties.register(
+		ModelPredicateProviderRegistry.register(
 				ModItems.GUST_CLOTH_FOR_FOOT_BINDING,
-				new ResourceLocation("ssc_furniture", "dye_color"),
+				new Identifier("ssc_furniture", "dye_color"),
 				(stack, level, entity, seed) -> GustClothColorHelper.getModelPredicateValue(stack));
 	}
 }

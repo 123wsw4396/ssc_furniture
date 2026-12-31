@@ -1,44 +1,42 @@
 package ly.ssc_furniture.entity;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.AABB;
-
 import java.util.List;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.world.World;
 
 public final class SeatManager {
 
     private SeatManager() {}
 
-    public static boolean isOccupied(Level level, BlockPos pos) {
-        AABB box = new AABB(pos).inflate(0.5D);
-        List<SeatEntity> seats = level.getEntitiesOfClass(SeatEntity.class, box,
-                e -> pos.equals(e.getSeatPos()) && !e.getPassengers().isEmpty());
+    public static boolean isOccupied(World level, BlockPos pos) {
+        Box box = new Box(pos).expand(0.5D);
+        List<SeatEntity> seats = level.getEntitiesByClass(SeatEntity.class, box,
+                e -> pos.equals(e.getSeatPos()) && !e.getPassengerList().isEmpty());
         return !seats.isEmpty();
     }
 
-    public static boolean trySit(Level level, BlockPos pos, Player player, double yOffset, float yaw) {
-        if (level.isClientSide) return true;
-        if (player.isPassenger()) return false;
+    public static boolean trySit(World level, BlockPos pos, PlayerEntity player, double yOffset, float yaw) {
+        if (level.isClient) return true;
+        if (player.hasVehicle()) return false;
         if (isOccupied(level, pos)) return false;
 
         SeatEntity seat = new SeatEntity(level, pos, yOffset);
-        seat.setYRot(yaw);
-        seat.setYHeadRot(yaw);
-        ((ServerLevel) level).addFreshEntity(seat);
+        seat.setYaw(yaw);
+        seat.setHeadYaw(yaw);
+        ((ServerWorld) level).spawnEntity(seat);
         player.startRiding(seat, true);
         return true;
     }
 
-    public static void ejectAt(Level level, BlockPos pos) {
-        if (level.isClientSide) return;
-        AABB box = new AABB(pos).inflate(0.5D);
-        for (SeatEntity seat : level.getEntitiesOfClass(SeatEntity.class, box,
+    public static void ejectAt(World level, BlockPos pos) {
+        if (level.isClient) return;
+        Box box = new Box(pos).expand(0.5D);
+        for (SeatEntity seat : level.getEntitiesByClass(SeatEntity.class, box,
                 e -> pos.equals(e.getSeatPos()))) {
-            seat.ejectPassengers();
+            seat.removeAllPassengers();
             seat.discard();
         }
     }

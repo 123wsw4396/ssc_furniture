@@ -1,25 +1,25 @@
 package ly.ssc_furniture.client.renderer;
 
-import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.client.render.entity.EntityRenderer;
+import net.minecraft.client.render.entity.EntityRendererFactory;
+import net.minecraft.entity.Entity;
+import net.minecraft.util.Identifier;
 
 public class NoopEntityRenderer<T extends Entity> extends EntityRenderer<T> {
 
-    private static final ResourceLocation EMPTY = new ResourceLocation("minecraft", "textures/misc/white.png");
+    private static final Identifier EMPTY = new Identifier("minecraft", "textures/misc/white.png");
 
-    public NoopEntityRenderer(EntityRendererProvider.Context ctx) {
+    public NoopEntityRenderer(EntityRendererFactory.Context ctx) {
         super(ctx);
     }
 
     @Override
-    public ResourceLocation getTextureLocation(T entity) {
+    public Identifier getTexture(T entity) {
         return EMPTY;
     }
 
     @Override
-    public boolean shouldRender(T entity, net.minecraft.client.renderer.culling.Frustum frustum, double x, double y, double z) {
+    public boolean shouldRender(T entity, net.minecraft.client.render.Frustum frustum, double x, double y, double z) {
         return false;
     }
 }

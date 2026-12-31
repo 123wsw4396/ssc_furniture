@@ -2,13 +2,13 @@ package ly.ssc_furniture.mixin;
 
 import ly.ssc_furniture.block.BathtubBedBlock;
 import ly.ssc_furniture.block.WaterbedBlock;
-import net.minecraft.core.BlockPos;
-import net.minecraft.tags.FluidTags;
-import net.minecraft.tags.TagKey;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.Fluid;
+import net.minecraft.block.BlockState;
+import net.minecraft.entity.Entity;
+import net.minecraft.fluid.Fluid;
+import net.minecraft.registry.tag.FluidTags;
+import net.minecraft.registry.tag.TagKey;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -19,28 +19,28 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class WaterbedWaterMixin {
 
     @Shadow
-    public abstract Level level();
+    public abstract World getWorld();
 
     @Shadow
-    public abstract BlockPos blockPosition();
+    public abstract BlockPos getBlockPos();
 
-    @Inject(method = "isInWater", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "isTouchingWater", at = @At("HEAD"), cancellable = true)
     private void onIsInWater(CallbackInfoReturnable<Boolean> cir) {
-        Level level = level();
-        BlockPos pos = blockPosition();
-        if (!level.hasChunkAt(pos)) return;
+        World level = getWorld();
+        BlockPos pos = getBlockPos();
+        if (!level.isChunkLoaded(pos)) return;
         BlockState state = level.getBlockState(pos);
         if (state.getBlock() instanceof WaterbedBlock || state.getBlock() instanceof BathtubBedBlock) {
             cir.setReturnValue(true);
         }
     }
 
-    @Inject(method = "isEyeInFluid", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "isSubmergedIn", at = @At("HEAD"), cancellable = true)
     private void onIsEyeInFluid(TagKey<Fluid> fluidTag, CallbackInfoReturnable<Boolean> cir) {
         if (fluidTag == FluidTags.WATER) {
-            Level level = level();
-            BlockPos pos = blockPosition();
-            if (!level.hasChunkAt(pos)) return;
+            World level = getWorld();
+            BlockPos pos = getBlockPos();
+            if (!level.isChunkLoaded(pos)) return;
             BlockState state = level.getBlockState(pos);
             if (state.getBlock() instanceof WaterbedBlock || state.getBlock() instanceof BathtubBedBlock) {
                 cir.setReturnValue(true);

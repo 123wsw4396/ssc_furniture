@@ -1,13 +1,12 @@
 package ly.ssc_furniture.item;
 
 import ly.ssc_furniture.SSCFurniture;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
-
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.attribute.EntityAttributeInstance;
+import net.minecraft.entity.attribute.EntityAttributeModifier;
+import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
 import java.util.UUID;
 
 /**
@@ -24,33 +23,33 @@ public final class GustClothEffects {
     private static final UUID ARMOR_UUID = UUID.fromString("b8e4dab3-5c7e-4f62-8d9b-2a3c4d5e6f7c");
     private static final UUID TOUGH_UUID = UUID.fromString("c9f5ebc4-6d8f-4073-9e0c-3b4d5e6f708d");
 
-    private static final AttributeModifier SPEED_MOD = new AttributeModifier(
-            SPEED_UUID, "ssc_furniture:gust_cloth_speed", 0.11D, AttributeModifier.Operation.MULTIPLY_TOTAL);
-    private static final AttributeModifier ARMOR_MOD = new AttributeModifier(
-            ARMOR_UUID, "ssc_furniture:gust_cloth_armor", 2.0D, AttributeModifier.Operation.ADDITION);
-    private static final AttributeModifier TOUGH_MOD = new AttributeModifier(
-            TOUGH_UUID, "ssc_furniture:gust_cloth_toughness", 1.0D, AttributeModifier.Operation.ADDITION);
+    private static final EntityAttributeModifier SPEED_MOD = new EntityAttributeModifier(
+            SPEED_UUID, "ssc_furniture:gust_cloth_speed", 0.11D, EntityAttributeModifier.Operation.MULTIPLY_TOTAL);
+    private static final EntityAttributeModifier ARMOR_MOD = new EntityAttributeModifier(
+            ARMOR_UUID, "ssc_furniture:gust_cloth_armor", 2.0D, EntityAttributeModifier.Operation.ADDITION);
+    private static final EntityAttributeModifier TOUGH_MOD = new EntityAttributeModifier(
+            TOUGH_UUID, "ssc_furniture:gust_cloth_toughness", 1.0D, EntityAttributeModifier.Operation.ADDITION);
 
     private GustClothEffects() {}
 
-    public static void tick(Player player) {
+    public static void tick(PlayerEntity player) {
         boolean shouldApply = shouldApply(player);
-        applyOrRemove(player.getAttribute(Attributes.MOVEMENT_SPEED), SPEED_MOD, shouldApply);
-        applyOrRemove(player.getAttribute(Attributes.ARMOR), ARMOR_MOD, shouldApply);
-        applyOrRemove(player.getAttribute(Attributes.ARMOR_TOUGHNESS), TOUGH_MOD, shouldApply);
+        applyOrRemove(player.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED), SPEED_MOD, shouldApply);
+        applyOrRemove(player.getAttributeInstance(EntityAttributes.GENERIC_ARMOR), ARMOR_MOD, shouldApply);
+        applyOrRemove(player.getAttributeInstance(EntityAttributes.GENERIC_ARMOR_TOUGHNESS), TOUGH_MOD, shouldApply);
     }
 
-    private static boolean shouldApply(Player player) {
-        ItemStack boots = player.getItemBySlot(EquipmentSlot.FEET);
-        if (!boots.is(ModItems.GUST_CLOTH_FOR_FOOT_BINDING)) return false;
+    private static boolean shouldApply(PlayerEntity player) {
+        ItemStack boots = player.getEquippedStack(EquipmentSlot.FEET);
+        if (!boots.isOf(ModItems.GUST_CLOTH_FOR_FOOT_BINDING)) return false;
         return SSCFurniture.isGustClothActive(player);
     }
 
-    private static void applyOrRemove(AttributeInstance inst, AttributeModifier mod, boolean apply) {
+    private static void applyOrRemove(EntityAttributeInstance inst, EntityAttributeModifier mod, boolean apply) {
         if (inst == null) return;
         boolean has = inst.hasModifier(mod);
         if (apply && !has) {
-            inst.addPermanentModifier(mod);
+            inst.addPersistentModifier(mod);
         } else if (!apply && has) {
             inst.removeModifier(mod);
         }

@@ -6,10 +6,9 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import ly.ssc_furniture.SSCFurniture;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.resources.Resource;
-import net.minecraft.server.packs.resources.ResourceManager;
-
+import net.minecraft.resource.Resource;
+import net.minecraft.resource.ResourceManager;
+import net.minecraft.util.Identifier;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
@@ -25,20 +24,20 @@ import java.util.Map;
 public final class LegTypeDataLoader implements SimpleSynchronousResourceReloadListener {
 
     private static final String FOLDER = "ssc_furniture/compat/leg_types";
-    private static final ResourceLocation ID = new ResourceLocation("ssc_furniture", "leg_types");
+    private static final Identifier ID = new Identifier("ssc_furniture", "leg_types");
     private static final Gson GSON = new Gson();
 
     @Override
-    public ResourceLocation getFabricId() { return ID; }
+    public Identifier getFabricId() { return ID; }
 
     @Override
-    public void onResourceManagerReload(ResourceManager mgr) {
+    public void reload(ResourceManager mgr) {
         SscFormCompat.clearDataRegistry();
         int count = 0;
-        for (Map.Entry<ResourceLocation, Resource> entry :
-                mgr.listResources(FOLDER, id -> id.getPath().endsWith(".json")).entrySet()) {
-            ResourceLocation file = entry.getKey();
-            try (var reader = new InputStreamReader(entry.getValue().open(), StandardCharsets.UTF_8)) {
+        for (Map.Entry<Identifier, Resource> entry :
+                mgr.findResources(FOLDER, id -> id.getPath().endsWith(".json")).entrySet()) {
+            Identifier file = entry.getKey();
+            try (var reader = new InputStreamReader(entry.getValue().getInputStream(), StandardCharsets.UTF_8)) {
                 JsonElement root = JsonParser.parseReader(reader);
                 if (!root.isJsonObject()) {
                     SSCFurniture.LOGGER.warn("[SscFormCompat] leg_types file not a JSON object: {}", file);
@@ -46,7 +45,7 @@ public final class LegTypeDataLoader implements SimpleSynchronousResourceReloadL
                 }
                 JsonObject obj = root.getAsJsonObject();
                 for (Map.Entry<String, JsonElement> e : obj.entrySet()) {
-                    ResourceLocation formId = ResourceLocation.tryParse(e.getKey());
+                    Identifier formId = Identifier.tryParse(e.getKey());
                     if (formId == null) {
                         SSCFurniture.LOGGER.warn("[SscFormCompat] invalid formId '{}' in {}", e.getKey(), file);
                         continue;

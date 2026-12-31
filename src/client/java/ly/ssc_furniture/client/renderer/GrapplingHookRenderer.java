@@ -1,22 +1,23 @@
 package ly.ssc_furniture.client.renderer;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import ly.ssc_furniture.SSCFurniture;
 import ly.ssc_furniture.entity.GrapplingHookEntity;
+import ly.ssc_furniture.compat.SscFormRecognition;
 import software.bernie.geckolib.cache.object.GeoBone;
-import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.client.render.OverlayTexture;
+import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.WorldRenderer;
+import net.minecraft.client.render.entity.EntityRenderer;
+import net.minecraft.client.render.entity.EntityRendererFactory;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
 import net.onixary.shapeShifterCurseFabric.render.form_render.FormModel;
 import net.onixary.shapeShifterCurseFabric.render.form_render.FormRenderer;
 import net.onixary.shapeShifterCurseFabric.render.form_render.FormRenderUtils;
@@ -27,25 +28,25 @@ import java.util.List;
 
 public class GrapplingHookRenderer extends EntityRenderer<GrapplingHookEntity> {
 
-    private static final ResourceLocation ROPE_TEXTURE =
-            new ResourceLocation("ssc_furniture", "textures/entity/grappling_rope.png");
+    private static final Identifier ROPE_TEXTURE =
+            new Identifier("ssc_furniture", "textures/entity/grappling_rope.png");
 
     private static final float HALF = 0.05F;
     private static final float UV_TILE = 0.25F;
     private static final int SEGMENTS = 16;
 
-    public GrapplingHookRenderer(EntityRendererProvider.Context context) {
+    public GrapplingHookRenderer(EntityRendererFactory.Context context) {
         super(context);
     }
 
     @Override
     public void render(GrapplingHookEntity entity, float entityYaw, float partialTick,
-                       PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
-        if (!(entity.getOwner() instanceof Player player)) return;
+                       MatrixStack poseStack, VertexConsumerProvider bufferSource, int packedLight) {
+        if (!(entity.getOwner() instanceof PlayerEntity player)) return;
 
-        Vec3 handPos = getHandPosition(player, partialTick);
-        Vec3 hookPos = entity.getPosition(partialTick);
-        Vec3 delta = handPos.subtract(hookPos);
+        Vec3d handPos = getHandPosition(player, partialTick);
+        Vec3d hookPos = entity.getLerpedPos(partialTick);
+        Vec3d delta = handPos.subtract(hookPos);
 
         double len = delta.length();
         if (len < 1.0E-4) return;
@@ -72,18 +73,18 @@ public class GrapplingHookRenderer extends EntityRenderer<GrapplingHookEntity> {
         double uz = rx * dirY - ry * dirX;
 
         // 涓ょ鍏夌収閲囨牱: 鎵嬩綅缃?(璺熼殢鐜╁) 涓?閽╁瓙浣嶇疆 (鍙傛暟浼犲叆)
-        Level level = entity.level();
-        int handLight = LevelRenderer.getLightColor(level, BlockPos.containing(handPos));
+        World level = entity.getWorld();
+        int handLight = WorldRenderer.getLightmapCoordinates(level, BlockPos.ofFloored(handPos));
         int hookLight = packedLight;
         int handBlock = handLight & 0xFFFF;
         int handSky = (handLight >> 16) & 0xFFFF;
         int hookBlock = hookLight & 0xFFFF;
         int hookSky = (hookLight >> 16) & 0xFFFF;
 
-        poseStack.pushPose();
-        VertexConsumer buffer = bufferSource.getBuffer(RenderType.entityCutoutNoCull(ROPE_TEXTURE));
-        Matrix4f matrix = poseStack.last().pose();
-        Matrix3f normalMat = poseStack.last().normal();
+        poseStack.push();
+        VertexConsumer buffer = bufferSource.getBuffer(RenderLayer.getEntityCutoutNoCull(ROPE_TEXTURE));
+        Matrix4f matrix = poseStack.peek().getPositionMatrix();
+        Matrix3f normalMat = poseStack.peek().getNormalMatrix();
 
         // hookPos 鍒?handPos: 娈?s 浠?0..SEGMENTS-1, s=0 璧风偣=hookPos, s=SEGMENTS 缁堢偣=handPos
         // relative 鍧愭爣鍩哄噯鏄?entity 浣嶇疆 (hookPos), 鍥犳: p(t) = delta * t, t \in [0, 1]
@@ -143,7 +144,7 @@ public class GrapplingHookRenderer extends EntityRenderer<GrapplingHookEntity> {
                     v0, v1, light0, light1);
         }
 
-        poseStack.popPose();
+        poseStack.pop();
     }
 
     private static int lerpLight(float t, int handBlock, int hookBlock, int handSky, int hookSky) {
@@ -161,22 +162,22 @@ public class GrapplingHookRenderer extends EntityRenderer<GrapplingHookEntity> {
                                  float nx, float ny, float nz,
                                  float v0, float v1, int light0, int light1) {
         // 椤剁偣椤哄簭: 璧风偣娈典袱鐐?(light0), 缁堢偣娈典袱鐐?(light1)
-        buffer.vertex(matrix, x1, y1, z1).color(255, 255, 255, 255).uv(0.0F, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light0).normal(normalMat, nx, ny, nz).endVertex();
-        buffer.vertex(matrix, x2, y2, z2).color(255, 255, 255, 255).uv(1.0F, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light0).normal(normalMat, nx, ny, nz).endVertex();
-        buffer.vertex(matrix, x3, y3, z3).color(255, 255, 255, 255).uv(1.0F, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light1).normal(normalMat, nx, ny, nz).endVertex();
-        buffer.vertex(matrix, x4, y4, z4).color(255, 255, 255, 255).uv(0.0F, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light1).normal(normalMat, nx, ny, nz).endVertex();
+        buffer.vertex(matrix, x1, y1, z1).color(255, 255, 255, 255).texture(0.0F, v0).overlay(OverlayTexture.DEFAULT_UV).light(light0).normal(normalMat, nx, ny, nz).next();
+        buffer.vertex(matrix, x2, y2, z2).color(255, 255, 255, 255).texture(1.0F, v0).overlay(OverlayTexture.DEFAULT_UV).light(light0).normal(normalMat, nx, ny, nz).next();
+        buffer.vertex(matrix, x3, y3, z3).color(255, 255, 255, 255).texture(1.0F, v1).overlay(OverlayTexture.DEFAULT_UV).light(light1).normal(normalMat, nx, ny, nz).next();
+        buffer.vertex(matrix, x4, y4, z4).color(255, 255, 255, 255).texture(0.0F, v1).overlay(OverlayTexture.DEFAULT_UV).light(light1).normal(normalMat, nx, ny, nz).next();
     }
 
-    private Vec3 getHandPosition(Player player, float partialTick) {
-        double px = Mth.lerp(partialTick, player.xo, player.getX());
-        double py = Mth.lerp(partialTick, player.yo, player.getY());
-        double pz = Mth.lerp(partialTick, player.zo, player.getZ());
+    private Vec3d getHandPosition(PlayerEntity player, float partialTick) {
+        double px = MathHelper.lerp(partialTick, player.prevX, player.getX());
+        double py = MathHelper.lerp(partialTick, player.prevY, player.getY());
+        double pz = MathHelper.lerp(partialTick, player.prevZ, player.getZ());
 
-        float yaw = Mth.lerp(partialTick, player.yBodyRotO, player.yBodyRot) * 0.017453292F;
-        float sinYaw = Mth.sin(yaw);
-        float cosYaw = Mth.cos(yaw);
+        float yaw = MathHelper.lerp(partialTick, player.prevBodyYaw, player.bodyYaw) * 0.017453292F;
+        float sinYaw = MathHelper.sin(yaw);
+        float cosYaw = MathHelper.cos(yaw);
 
-        SSCFurniture.SpiderFormInfo info = SSCFurniture.getSpiderFormInfo(player);
+        SscFormRecognition.SpiderFormInfo info = SscFormRecognition.getSpiderFormInfo(player);
         boolean isTier3 = info != null && info.tier >= 3;
         double backOffset = isTier3 ? 0.75 : 0.5;
         double yOffset = isTier3 ? 0.7 : 0.9;
@@ -189,7 +190,7 @@ public class GrapplingHookRenderer extends EntityRenderer<GrapplingHookEntity> {
 
         // tier 0/2/3: 浼樺厛璇?attachment layer 鎹曡幏鐨?main bone 涓栫晫閿氱偣
         if (info != null && (info.tier == 0 || info.tier == 2 || info.tier == 3)) {
-            Vec3 anchor = SpiderClawAnchor.get(player.getUUID());
+            Vec3d anchor = SpiderClawAnchor.get(player.getUuid());
             if (anchor != null) {
                 return anchor;
             }
@@ -218,10 +219,10 @@ public class GrapplingHookRenderer extends EntityRenderer<GrapplingHookEntity> {
             }
         }
 
-        return new Vec3(handX, handY, handZ);
+        return new Vec3d(handX, handY, handZ);
     }
 
-    private static GeoBone findSpiderTailBone(Player player) {
+    private static GeoBone findSpiderTailBone(PlayerEntity player) {
         try {
             List<FormRenderer> renderers = FormRenderUtils.getPlayerAllFormRenderer(player);
             if (renderers == null) return null;
@@ -241,7 +242,7 @@ public class GrapplingHookRenderer extends EntityRenderer<GrapplingHookEntity> {
     }
 
     @Override
-    public ResourceLocation getTextureLocation(GrapplingHookEntity entity) {
+    public Identifier getTexture(GrapplingHookEntity entity) {
         return ROPE_TEXTURE;
     }
 }

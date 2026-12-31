@@ -1,30 +1,30 @@
 package ly.ssc_furniture.menu;
 
-import net.minecraft.world.Container;
-import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.inventory.Inventory;
+import net.minecraft.inventory.SimpleInventory;
+import net.minecraft.item.ItemStack;
+import net.minecraft.screen.ScreenHandler;
+import net.minecraft.screen.slot.Slot;
 
-public class DigestionWebBoxMenu extends AbstractContainerMenu {
+public class DigestionWebBoxMenu extends ScreenHandler {
 
     public static final int CONTAINER_SIZE = 15;
     public static final int GRID_COLS = 5;
     public static final int GRID_ROWS = 3;
 
-    private final Container container;
+    private final Inventory container;
 
-    public DigestionWebBoxMenu(int syncId, Inventory playerInv) {
-        this(syncId, playerInv, new SimpleContainer(CONTAINER_SIZE));
+    public DigestionWebBoxMenu(int syncId, PlayerInventory playerInv) {
+        this(syncId, playerInv, new SimpleInventory(CONTAINER_SIZE));
     }
 
-    public DigestionWebBoxMenu(int syncId, Inventory playerInv, Container container) {
+    public DigestionWebBoxMenu(int syncId, PlayerInventory playerInv, Inventory container) {
         super(ModMenus.DIGESTION_WEB_BOX, syncId);
-        checkContainerSize(container, CONTAINER_SIZE);
+        checkSize(container, CONTAINER_SIZE);
         this.container = container;
-        container.startOpen(playerInv.player);
+        container.onOpen(playerInv.player);
 
         // 3x5 grid, centered: x = 44, y = 18
         for (int row = 0; row < GRID_ROWS; row++) {
@@ -48,58 +48,58 @@ public class DigestionWebBoxMenu extends AbstractContainerMenu {
     }
 
     @Override
-    public boolean stillValid(Player player) {
-        return this.container.stillValid(player);
+    public boolean canUse(PlayerEntity player) {
+        return this.container.canPlayerUse(player);
     }
 
-    public Container getContainer() {
+    public Inventory getContainer() {
         return this.container;
     }
 
     @Override
-    public void removed(Player player) {
-        super.removed(player);
-        this.container.stopOpen(player);
+    public void onClosed(PlayerEntity player) {
+        super.onClosed(player);
+        this.container.onClose(player);
     }
 
     @Override
-    public ItemStack quickMoveStack(Player player, int index) {
+    public ItemStack quickMove(PlayerEntity player, int index) {
         ItemStack result = ItemStack.EMPTY;
         Slot slot = this.slots.get(index);
-        if (slot != null && slot.hasItem()) {
-            ItemStack stack = slot.getItem();
+        if (slot != null && slot.hasStack()) {
+            ItemStack stack = slot.getStack();
             result = stack.copy();
             if (index < CONTAINER_SIZE) {
                 // container -> player inv
-                if (!this.moveItemStackTo(stack, CONTAINER_SIZE, this.slots.size(), true)) {
+                if (!this.insertItem(stack, CONTAINER_SIZE, this.slots.size(), true)) {
                     return ItemStack.EMPTY;
                 }
             } else {
                 // player -> container (respect filter)
-                if (!this.container.canPlaceItem(0, stack)) {
+                if (!this.container.isValid(0, stack)) {
                     return ItemStack.EMPTY;
                 }
-                if (!this.moveItemStackTo(stack, 0, CONTAINER_SIZE, false)) {
+                if (!this.insertItem(stack, 0, CONTAINER_SIZE, false)) {
                     return ItemStack.EMPTY;
                 }
             }
             if (stack.isEmpty()) {
-                slot.set(ItemStack.EMPTY);
+                slot.setStackNoCallbacks(ItemStack.EMPTY);
             } else {
-                slot.setChanged();
+                slot.markDirty();
             }
         }
         return result;
     }
 
     private static class FilteredSlot extends Slot {
-        public FilteredSlot(Container container, int index, int x, int y) {
+        public FilteredSlot(Inventory container, int index, int x, int y) {
             super(container, index, x, y);
         }
 
         @Override
-        public boolean mayPlace(ItemStack stack) {
-            return this.container.canPlaceItem(this.getContainerSlot(), stack);
+        public boolean canInsert(ItemStack stack) {
+            return this.inventory.isValid(this.getIndex(), stack);
         }
     }
 }
